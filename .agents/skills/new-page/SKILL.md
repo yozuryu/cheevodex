@@ -51,17 +51,7 @@ Use this **exact** template. Do not change CDN versions — they are pinned inte
 
     <style>
         html, body { background-color: var(--page); margin: 0; padding: 0; font-family: var(--font); }
-
-        @keyframes shimmer {
-            0%   { background-position: -800px 0; }
-            100% { background-position:  800px 0; }
-        }
-        .shimmer {
-            background: linear-gradient(90deg, var(--box) 25%, var(--shimmer) 50%, var(--box) 75%);
-            background-size: 800px 100%;
-            animation: shimmer 1.6s infinite linear;
-            border-radius: 2px;
-        }
+        /* Skeletons use the shared .shimmer from ../assets/ui.css: don't copy it here */
     </style>
 
     <script type="importmap">

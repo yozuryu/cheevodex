@@ -20,17 +20,6 @@
     <!-- 2. Base styles — loaded before React mounts so skeleton animations work immediately -->
     <style>
         html, body { background-color: var(--page); margin: 0; padding: 0; font-family: var(--font); }
-
-        @keyframes shimmer {
-            0%   { background-position: -800px 0; }
-            100% { background-position:  800px 0; }
-        }
-        .shimmer {
-            background: linear-gradient(90deg, var(--box) 25%, var(--shimmer) 50%, var(--box) 75%);
-            background-size: 800px 100%;
-            animation: shimmer 1.6s infinite linear;
-            border-radius: 2px;
-        }
     </style>
 
     <!-- 3. Import Map: Tells the browser where to find 'react' and other imports -->

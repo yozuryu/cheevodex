@@ -115,7 +115,7 @@ Every page section uses the same heading (styles in `assets/ui.css`):
 
 ### Shimmer skeleton
 
-Defined in each page's `index.html` `<style>` block. Class: `.shimmer`. Use on loading placeholders while data is null.
+One class for the whole app: `.shimmer`, defined once in `assets/ui.css` (never copy it into a page). Use on loading placeholders while data is null. It is made for skeletons on the page background; a skeleton on a `--box` panel sets `--sk-base` and `--sk-hi` one step lighter on the panel, as the search does (`--track` / `--line-2`). It holds still under reduced motion.
 
 ### Scroll-to-top button
 

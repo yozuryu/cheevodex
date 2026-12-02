@@ -256,7 +256,23 @@ function Preview({ item, data }) {
   return null;
 }
 
-function Palette({ onClose }) {
+// ── Skeletons: the shape of what's coming, while the saved data is read or the first search runs ──
+const sh = (w, ht = 10, extra = {}) => h('span', { className: 'shimmer', style: { width: w, height: ht, ...extra } });
+const skLabel = w => h('div', { className: 'cpl-label' }, sh(w, 7));
+const skRow = k => h('div', { key: k, className: 'cpl-sk' }, h('span', { className: 'shimmer cpl-sk-ic' }),
+  h('span', { className: 'cpl-sk-tx' }, sh(`${48 + (k * 19) % 30}%`), sh(`${24 + (k * 13) % 20}%`, 8)));
+const ResultsSkeleton = () => h('div', { className: 'cpl-skel', 'aria-hidden': true }, skLabel(44), [0, 1, 2, 3, 4].map(skRow));
+const HomeSkeleton = () => h('div', { className: 'cpl-home cpl-skel', 'aria-hidden': true },
+  h('section', { className: 'cpl-sec s-rec' }, skLabel(42), [0, 1, 2].map(skRow)),
+  h('section', { className: 'cpl-sec s-ppl' }, skLabel(40),
+    h('div', { className: 'cpl-people' }, [0, 1, 2, 3, 4].map(k => h('span', { key: k, className: 'cpl-pp' }, sh(42, 42, { borderRadius: '50%' }), sh(34, 7))))),
+  h('section', { className: 'cpl-sec s-try' }, skLabel(24),
+    h('div', { className: 'cpl-chips' }, [62, 44, 70].map(w => h('span', { key: w }, sh(w, 28, { borderRadius: 14 }))))),
+  h('section', { className: 'cpl-sec s-jump' }, skLabel(78),
+    h('div', { className: 'cpl-jump' }, [0, 1, 2, 3].map(k => h('span', { key: k, className: 'cpl-jg' },
+      h('span', { className: 'shimmer cpl-sk-tile' }), h('b', null, sh(`${52 + (k * 17) % 34}%`)), h('span', { className: 'num' }, sh(30, 8)))))));
+
+function Palette({ onClose, closing }) {
   const creds = getCredentials();
   const phone = useMedia(PHONE), wide = useMedia(WIDE);
   const [q, setQ] = useState('');          // the field, instant
@@ -283,6 +299,8 @@ function Palette({ onClose }) {
     document.documentElement.style.overflow = 'hidden';
     return () => { document.documentElement.style.overflow = prev; };
   }, []);
+  // Closing: drop the keyboard with the screen, not after it
+  useEffect(() => { if (closing) inputRef.current?.blur(); }, [closing]);
   // Phones: the palette follows the visual viewport, so the field sits right above the on-screen keyboard
   useEffect(() => {
     const vv = window.visualViewport, el = rootRef.current;
@@ -451,7 +469,7 @@ function Palette({ onClose }) {
     h('i'), h('span', null, n.text), h('a', { href: `${BASE}${n.href}`, onClick: e => { e.preventDefault(); go(`${BASE}${n.href}`); } }, `${n.go} ›`))));
 
   // ── Before you type ──
-  const home = data && h('div', { className: 'cpl-home', key: 'home' },
+  const home = data && h('div', { className: 'cpl-home cpl-in', key: 'home' },
     data.tries.length > 0 && h('section', { className: 'cpl-sec s-try' }, h('div', { className: 'cpl-label' }, h('span', null, 'Try')),
       h('div', { className: 'cpl-chips' }, data.tries.map(t => h('button', { key: t, type: 'button', className: 'cpl-chip', onClick: () => { setQ(t); inputRef.current?.focus(); } },
         t.startsWith('No.') ? [h('em', { key: 'n' }, 'No.'), t.slice(3)] : t)))),
@@ -481,13 +499,15 @@ function Palette({ onClose }) {
   // The pause before a search starts (the debounce) isn't work, so typing alone never lights it
   const busy = useLagged((!data && !!q.trim()) || (!!term && !settled));
   const gameNote = notes.filter(n => n.key === 'n-games' || !results?.groups.length);
-  const listBody = searching ? [0, 1, 2, 3].map(k => h('div', { key: k, className: 'cpl-sk' }, h('span', { className: 'shimmer' }), h('span', { className: 'shimmer' })))
+  // Skeletons until there's something real to show; real content fades in over them (keyed, so it fades once per switch, not per keystroke)
+  const listBody = !data && !q.trim() ? h(HomeSkeleton, { key: 'sk-home' })
+    : searching || (term && !found) ? h(ResultsSkeleton, { key: 'sk-res' })
     : !term ? home
     : results && !results.groups.length && settled ? [h('div', { key: 'none', className: 'cpl-none' }, h('b', null, `Nothing saved here matches “${query}”`),
         h('span', null, 'The search looks through what this device has already loaded.')), noteLines(notes)]
     : results && !groups.length ? h('div', { key: 'none', className: 'cpl-none' }, h('b', null, `No ${KINDS.find(k => k[0] === kind)[1].toLowerCase()} match “${query}”`))
-    : [...resultList, noteLines(gameNote),
-       query && h('a', { key: 'all', className: 'cpl-all', href: `${BASE}console/?q=${encodeURIComponent(query)}` }, h(Svg, { name: 'search', size: 13 }), `See all results for “${query}”`)];
+    : h('div', { key: 'res', className: 'cpl-in' }, resultList, noteLines(gameNote),
+       query && h('a', { key: 'all', className: 'cpl-all', href: `${BASE}console/?q=${encodeURIComponent(query)}` }, h(Svg, { name: 'search', size: 13 }), `See all results for “${query}”`));
   const filters = term && results && h('div', { className: 'cpl-filters', role: 'tablist', 'aria-label': 'Show' },
     KINDS.map(([k, label]) => h('button', { key: k, type: 'button', role: 'tab', 'aria-selected': kind === k, className: `cpl-f ${kind === k ? 'on' : ''}`, disabled: k !== 'all' && !results.counts[k],
       onClick: () => { setKind(k); inputRef.current?.focus(); } }, label, h('b', null, results.counts[k] ?? 0))),
@@ -501,7 +521,7 @@ function Palette({ onClose }) {
     h('kbd', { className: 'cpl-kbd md-only' }, 'esc'),
     h('button', { type: 'button', className: 'cpl-cancel', onClick: onClose }, 'Cancel'));
   const preview = wide && !phone && term && ['game', 'player', 'console'].includes(flat[active]?.kind);
-  return h('div', { ref: rootRef, className: `cpl-root ${kb ? 'kb' : ''}`, onMouseDown: e => { if (e.target === e.currentTarget) onClose(); } },
+  return h('div', { ref: rootRef, className: `cpl-root ${kb ? 'kb' : ''} ${closing ? 'out' : ''}`, onMouseDown: e => { if (e.target === e.currentTarget) onClose(); } },
     h('div', { className: `cpl ${preview ? 'wide' : ''}`, role: 'dialog', 'aria-modal': true, 'aria-label': 'Search Cheevodex' },
       !phone && bar, !phone && filters,
       h('div', { className: 'cpl-body' },
@@ -531,6 +551,11 @@ css.textContent = `
   .cpl.wide { width: min(880px, 100%); }
   @keyframes cpl-bd { from { opacity: 0; } }
   @keyframes cpl-in { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
+  /* Closing: the way it came in, quicker; clicks pass through to the page while it goes */
+  .cpl-root.out { animation: cpl-bd-out .14s ease-in forwards; pointer-events: none; }
+  .cpl-root.out .cpl { animation: cpl-out .14s ease-in forwards; }
+  @keyframes cpl-bd-out { to { opacity: 0; } }
+  @keyframes cpl-out { to { opacity: 0; transform: translateY(-6px) scale(.98); } }
   .cpl-bar { position: relative; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; height: 54px; border-bottom: 1px solid rgb(var(--c-accent) / 0.55); color: var(--ink-3); flex-shrink: 0; }      /* desktop: a blue edge under the field, as the phone's field has a blue frame */
   .cpl-field { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 10px; }
   /* Loading, or a slow search: the magnifier cross-fades into a small spinner (flat, no sweep) */
@@ -598,9 +623,22 @@ css.textContent = `
   .cpl-all:hover { background: var(--box-hi); }
   .cpl-none { display: flex; flex-direction: column; gap: 4px; padding: 22px 12px; text-align: center; font-size: 12px; color: var(--ink-3); }
   .cpl-none b { color: var(--ink-2); font-size: 13px; }
-  .cpl-sk { display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 10px 54px; }
-  .cpl-sk span { height: 10px; width: 50%; border-radius: 2px; }
-  .cpl-sk span + span { width: 30%; height: 8px; }
+  /* Skeletons: rows shaped like the real ones, in the shared .shimmer (assets/ui.css), a step lighter because
+     the panel is already --box; the real content fades in over them */
+  .cpl { --sk-base: var(--track); --sk-hi: var(--line-2); }
+  .cpl .shimmer { display: block; flex-shrink: 0; }
+  .cpl .cpl-sk-tile { width: 34px; height: 34px; border-radius: 3px; }
+  .cpl-skel { pointer-events: none; }
+  .cpl-sk { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; }
+  .cpl .cpl-sk-ic { width: 34px; height: 34px; border-radius: 3px; }
+  .cpl-sk-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+  .cpl-skel .cpl-pp, .cpl-skel .cpl-jg { cursor: default; }
+  .cpl-skel .cpl-jg b { display: flex; }
+  .cpl-in { animation: cpl-fade .2s ease-out backwards; }
+  .cpl-in > .cpl-sec:nth-child(2) { animation: cpl-fade .2s 40ms ease-out backwards; }
+  .cpl-in > .cpl-sec:nth-child(3) { animation: cpl-fade .2s 80ms ease-out backwards; }
+  .cpl-in > .cpl-sec:nth-child(4) { animation: cpl-fade .2s 120ms ease-out backwards; }
+  @keyframes cpl-fade { from { opacity: 0; transform: translateY(4px); } }
   /* What isn't saved: one slim line each */
   .cpl-notes { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; }
   .cpl-note { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--ink-3); min-height: 24px; }
@@ -654,6 +692,8 @@ css.textContent = `
     .cpl-root { padding: 0; background: var(--page); align-items: stretch; bottom: auto; height: 100dvh; }
     .cpl { width: 100%; max-height: none; height: 100%; border: 0; border-radius: 0; box-shadow: none; padding-top: env(safe-area-inset-top, 0px); animation: cpl-up .2s ease-out; }
     @keyframes cpl-up { from { opacity: 0; transform: translateY(16px); } }
+    .cpl-root.out .cpl { animation-name: cpl-down; }
+    @keyframes cpl-down { to { opacity: 0; transform: translateY(16px); } }
     .cpl-list { padding: 6px 8px; }
     .cpl-bar { border-bottom: 0; border-top: 1px solid var(--line); background: var(--bar); height: 62px; padding: 8px 12px; }
     .cpl-field { height: 44px; padding: 0 12px; background: var(--box); border: 1px solid var(--accent); border-radius: 6px; }
@@ -663,31 +703,42 @@ css.textContent = `
     .s-rec { order: 1; } .s-jump { order: 2; } .s-ppl { order: 3; } .s-try { order: 4; } .cpl-home > .cpl-notes { order: 5; }
     .cpl-jump { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0 2px; }
     .cpl-jg { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; background: var(--box-hi); border: 1px solid var(--line); border-radius: 4px; }
-    .cpl-jg img, .cpl-jg .cpl-icon { width: 100%; height: auto; aspect-ratio: 1; }
+    .cpl-jg img, .cpl-jg .cpl-icon, .cpl .cpl-sk-tile { width: 100%; height: auto; aspect-ratio: 1; }
     .cpl-jg b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 11px; line-height: 1.25; height: 2.5em; }
     .cpl-jg .num { font-size: 11px; justify-content: space-between; }
     .cpl-people { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   }
-  @media (prefers-reduced-motion: reduce) { .cpl-root, .cpl { animation: none; transition: none; } .cpl-spin { animation-duration: 2s; } }
+  @media (prefers-reduced-motion: reduce) {
+    .cpl-root, .cpl, .cpl-root.out, .cpl-root.out .cpl, .cpl-in, .cpl-in > .cpl-sec:nth-child(n) { animation: none; transition: none; }
+    .cpl-spin { animation-duration: 2s; }
+  }
 `;
 document.head.appendChild(css);
 
 // Open adds a history entry, so the phone's back button (or the browser's) closes the palette and stays on the
 // page; closing it any other way takes that entry back off. Opening a result replaces the entry, so Back from
 // there lands on the page you searched from, not on it again
-let root = null, isOpen = false;
+// Closing plays the out animation (OUT_MS) before unmounting; opening again during it starts a fresh palette
+const OUT_MS = 150;
+let root = null, isOpen = false, openId = 0, shut = null;
+const show = closing => root.render(h(Palette, { key: openId, closing, onClose: () => close() }));
 const close = (fromBack = false) => {
   if (!isOpen) return;
-  isOpen = false; root?.render(null);
+  isOpen = false;
   if (!fromBack && history.state?.cdxOverlay === 'palette') history.back();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { root?.render(null); return; }
+  show(true);
+  shut = setTimeout(() => { shut = null; root?.render(null); }, OUT_MS);
 };
 function go(href) { isOpen = false; location.replace(href); }
 const openPalette = () => {
   if (isOpen || !getCredentials()) return;
   isOpen = true;
+  if (shut) { clearTimeout(shut); shut = null; }
+  openId++;
   history.pushState({ cdxOverlay: 'palette' }, '');
   if (!root) { const el = document.createElement('div'); el.id = 'cdx-palette'; document.body.appendChild(el); root = createRoot(el); }
-  root.render(h(Palette, { onClose: () => close() }));
+  show(false);
 };
 window.addEventListener('popstate', () => { if (isOpen) close(true); });
 window.addEventListener('cdx:palette', openPalette);

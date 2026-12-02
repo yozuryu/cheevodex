@@ -1,5 +1,17 @@
 # Changelog
 
+## v26.12.02 — Search opens and closes smoothly
+
+### Structure
+
+- **One loading shimmer for the whole app.** It lives in `assets/ui.css` instead of a copy on every page, so the search's skeleton now sweeps exactly like the pages', and every skeleton holds still when your device asks for reduced motion
+
+### Search
+
+- **Search slides away when you close it,** the same way it came in: down on a phone, up on a computer. The keyboard drops with it
+- **A preview of the layout while it loads.** Before your recent searches, games and people are read from this device, their places show as soft shimmering shapes, and the real ones fade in over them
+- **Your first search shows shimmering rows** while it runs, instead of an empty list
+
 ## v26.11.22 — A bottom bar of its own, and a search built for the thumb
 
 ### Search

@@ -13,7 +13,7 @@ Personal RetroAchievements profile tracker. Static site — React 18, Tailwind, 
 Write or update `changelog.md` after any code change. Knows the `## vYY.MM.DD` format, all valid section names and their order, and the grep-first deduplication workflow. **Always run this after finishing a feature or fix.**
 
 ### `new-page`
-Scaffold a new page (`index.html` + `app.js`) with the exact CDN versions, shimmer CSS, importmap, auth pattern, mobile layout rules, and shared imports pre-filled correctly.
+Scaffold a new page (`index.html` + `app.js`) with the exact CDN versions, shared stylesheets (the skeleton shimmer included), importmap, auth pattern, mobile layout rules, and shared imports pre-filled correctly.
 
 ### `add-ra-endpoint`
 Add a new RA API endpoint to `profile/utils/ra-api.js`. Covers the two-layer architecture (raw wrapper → camelCase map, app composite → sessionStorage/IDB cache), cache key conventions, `AUTH_ERROR` handling, and updating `ra-api.md`.

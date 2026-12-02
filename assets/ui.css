@@ -7,6 +7,18 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: 'tnum' 1; }
 /* Numbers that line up or matter: points, counts, ranks, percentages */
 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 
+/* ── Skeleton shimmer: one for every page and the search ──────────────────────────────
+ * <div class="shimmer h-4 w-40" />. Made for skeletons sitting on the page background; where one sits
+ * on a --box panel, set --sk-base / --sk-hi lighter on the panel (the search does). Holds still under reduced motion. */
+.shimmer {
+  background: linear-gradient(90deg, var(--sk-base, var(--box)) 25%, var(--sk-hi, var(--shimmer)) 50%, var(--sk-base, var(--box)) 75%);
+  background-size: 800px 100%;
+  animation: shimmer 1.6s infinite linear;
+  border-radius: 2px;
+}
+@keyframes shimmer { 0% { background-position: -800px 0; } 100% { background-position: 800px 0; } }
+@media (prefers-reduced-motion: reduce) { .shimmer { animation: none; } }
+
 /* ── Section heading (doc-012) ─────────────────────────────────────────────────────
  * <div class="... border-b ..."><span class="sec-mark" /><span class="sec-t">Title</span></div>
  * Blue diamond, blue title, and a solid blue hairline (35%) under it (lines are never gradients). Any
