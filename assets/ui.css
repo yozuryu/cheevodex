@@ -801,8 +801,8 @@ button.dexc-cell:hover { background: rgb(var(--c-box-hi) / 0.8); }
 .dpath-n span { color: var(--ink-3); font-weight: 400; }
 
 /* Professor Oak tab: a version switch and a strip of leader chips (the whole route), then one
-   checkpoint as a card and a to-do grouped by what you do (level up, other evolutions, catch…),
-   what's caught folded behind one row, and the next three checkpoints. */
+   checkpoint as a card, a full-width To do / Caught / All switch, the rows grouped by what you do
+   (level up, other evolutions, catch…), and the next three checkpoints. */
 .poc-top { display: flex; flex-direction: column; gap: 12px; padding-bottom: 10px; scroll-margin-top: 96px; }
 .poc-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .poc-seg { display: flex; padding: 2px; background: var(--well); border: 1px solid var(--line); border-radius: 3px; }
@@ -815,14 +815,24 @@ button.dexc-cell:hover { background: rgb(var(--c-box-hi) / 0.8); }
 .poc-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding: 2px 16px; scroll-behavior: smooth; }
 @media (min-width: 768px) { .poc-chips { margin-inline: -32px; padding-inline: 32px; } }
 .poc-chips::-webkit-scrollbar { display: none; }
-.poc-chip { flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; min-width: 64px; min-height: 44px; padding: 6px 10px; background: var(--box); border: 1px solid var(--line); border-radius: 3px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.poc-chip .n { font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.poc-chip { flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; min-width: 64px; min-height: 44px; padding: 6px 10px 8px; background: var(--box); border: 1px solid var(--line); border-radius: 3px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.poc-chip .n { display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.poc-chip .mk { flex-shrink: 0; }
+.poc-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgb(var(--c-accent) / 0.2); }
 .poc-chip .c { font-family: var(--mono); font-size: 10.5px; color: var(--ink-2); white-space: nowrap; }
+.poc-chip .bar { display: block; height: 3px; margin-top: 3px; background: var(--well); border-radius: 2px; overflow: hidden; }
+.poc-chip .bar > i { display: block; height: 100%; background: var(--ink-3); }
 .poc-chip:hover .n { color: var(--ink); }
+.poc-chip.done { border-color: rgb(var(--c-gold) / 0.35); }
+.poc-chip.done .n { color: var(--ink); }
+.poc-chip.done .mk, .poc-chip.done .c { color: var(--gold); }
+.poc-chip.done .bar > i { background: var(--gold); }
+.poc-chip.cur .n { color: var(--ink); }
+.poc-chip.cur .bar > i { background: var(--accent); }
 .poc-chip.on { border-color: var(--accent); background: rgb(var(--c-accent) / 0.14); }
 .poc-chip.on .n { color: var(--ink); }
-.poc-chip.done .c { color: var(--gold); }
 .poc-chip.empty { border-style: dashed; background: none; }
+.poc-chip.empty.on { background: rgb(var(--c-accent) / 0.14); }
 .poc-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .poc-chips { scroll-behavior: auto; } }
 
@@ -852,15 +862,18 @@ button.dexc-cell:hover { background: rgb(var(--c-box-hi) / 0.8); }
 .poc-task-s { font-size: 12px; line-height: 1.4; color: var(--ink-2); }
 .poc-task-r { flex-shrink: 0; max-width: 40%; text-align: right; font-size: 12px; color: var(--ink); }
 .poc-task-r.lv { font-family: var(--mono); font-size: 13px; font-weight: 600; white-space: nowrap; }
-.poc-caught-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
-.poc-caught-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.poc-caught-l { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; font-size: 13px; color: var(--gold); }
-.poc-caught-new { min-width: 0; font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.poc-caught-t { margin-left: auto; flex-shrink: 0; font-size: 12px; color: var(--accent); }
-.poc-caught { display: flex; flex-wrap: wrap; gap: 4px; }
-.poc-mini { width: 24px; height: 24px; border-radius: 2px; overflow: hidden; border: 1px solid rgb(var(--c-gold) / 0.35); display: block; }
-.poc-mini img { width: 100%; height: 100%; object-fit: cover; }
-.poc-mini:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.poc-task.got .poc-badge { border-color: rgb(var(--c-gold) / 0.35); }
+.poc-task.got .poc-badge img { filter: none; }
+.poc-task.got .poc-task-n { color: var(--ink-2); }
+.poc-task.got .poc-task-r { color: var(--ink-2); }
+.poc-filt > button { flex: 1; min-height: 36px; justify-content: center; gap: 6px; background: none; border: 0; font: inherit; font-size: 12.5px; cursor: pointer; }
+.poc-filt > button.on { background: var(--chip); color: var(--ink); }
+.poc-filt > button:hover { color: var(--ink); }
+.poc-filt > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.poc-filt-n { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+.poc-filt > button.on .poc-filt-n { color: var(--ink-2); }
+.poc-empty { margin: 0; padding: 4px 0; font-size: 13px; color: var(--ink-2); }
+.poc-got { flex-shrink: 0; align-self: center; color: var(--gold); }
 
 .poc-next { display: flex; flex-direction: column; padding-top: 18px; }
 .poc-next-row { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 46px; padding: 12px 0; background: none; border: 0; border-bottom: 1px solid var(--line-faint); color: inherit; font: inherit; text-align: left; cursor: pointer; }

@@ -240,11 +240,12 @@ function pocSummary(cp, tasks) {
 }
 
 function PocTaskRow({ t }) {
+  const got = !!t.entry.ach.dateEarned;
   return (
-    <a href={`../achievement/?id=${t.entry.ach.id}`} className="poc-task">
+    <a href={`../achievement/?id=${t.entry.ach.id}`} className={`poc-task${got ? ' got' : ''}`}>
       <span className="poc-badge"><img src={`${MEDIA_URL}/Badge/${t.entry.ach.badgeName || '00001'}.png`} alt="" loading="lazy" /></span>
       <span className="poc-task-t">
-        <span className="poc-task-n">{t.name}</span>
+        <span className="poc-task-n">{got && <CheckCircle2 size={12} className="poc-got" aria-label="Caught" />}{t.name}</span>
         <span className="poc-task-s" title={t.full || undefined}>{t.sub}</span>
       </span>
       {t.right && <span className={`poc-task-r${t.kind === 'level' ? ' lv' : ''}`}>{t.right}</span>}
@@ -252,15 +253,17 @@ function PocTaskRow({ t }) {
   );
 }
 
-// The chosen checkpoint: a card with its heading, progress and one-line summary, then the
-// to-do groups and what's caught
-function PocCheckpointBody({ cp, reference, version, showCaught, onToggleCaught }) {
+// The chosen checkpoint: a card with its heading, progress and one-line summary, a To do /
+// Caught / All switch, then the rows grouped by what you do
+function PocCheckpointBody({ cp, reference, version }) {
+  const [filter, setFilter] = useState('todo');  // which rows the groups list: 'todo', 'caught' or 'all'
   const left = cp.entries.filter(e => !e.ach.dateEarned);
-  const caught = cp.entries.filter(e => e.ach.dateEarned)
-    .sort((a, b) => String(b.ach.dateEarned).localeCompare(String(a.ach.dateEarned)));
+  const caught = cp.entries.filter(e => e.ach.dateEarned);
   const tasks = left.map(e => pocTask(e, reference, version));
+  const gotTasks = caught.map(e => pocTask(e, reference, version));
   const sub = pocSubtitle(cp);
   const n = cp.entries.length;
+  const order = (a, b) => typeof a.sort === 'number' ? a.sort - b.sort : String(a.sort).localeCompare(String(b.sort));
   return (
     <div className="poc-body">
       <div className="poc-card">
@@ -277,35 +280,33 @@ function PocCheckpointBody({ cp, reference, version, showCaught, onToggleCaught 
         )}
         <p className="poc-sumline">{pocSummary(cp, tasks)}</p>
       </div>
+      {n > 0 && (
+        <div className="poc-seg poc-filt" role="group" aria-label="Show">
+          {[['todo', 'To do', left.length], ['caught', 'Caught', caught.length], ['all', 'All', n]].map(([k, label, c]) => (
+            <button key={k} type="button" className={filter === k ? 'on' : undefined} aria-pressed={filter === k} onClick={() => setFilter(k)}>
+              {label}<span className="poc-filt-n">{c}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {POC_GROUPS.map(g => {
-        const rows = tasks.filter(t => t.kind === g.kind)
-          .sort((a, b) => typeof a.sort === 'number' ? a.sort - b.sort : String(a.sort).localeCompare(String(b.sort)));
+        // Every view keeps the group's own order (lowest level first, set order…); "All" mixes caught and locked in it
+        const l = filter === 'caught' ? [] : tasks.filter(t => t.kind === g.kind);
+        const got = filter === 'todo' ? [] : gotTasks.filter(t => t.kind === g.kind);
+        const rows = [...l, ...got].sort(order);
         if (!rows.length) return null;
+        const note = g.note && rows.length > 1 ? `, ${g.note}` : '';
+        const count = filter !== 'all' ? `${rows.length}${note}`
+          : [l.length && `${l.length} left`, got.length && `${got.length} caught`].filter(Boolean).join(', ') + note;
         return (
           <div key={g.kind} className="poc-grp">
-            <div className="poc-grp-h"><span>{g.label}</span><span className="poc-grp-n">{rows.length}{g.note && rows.length > 1 ? `, ${g.note}` : ''}</span></div>
+            <div className="poc-grp-h"><span>{g.label}</span><span className="poc-grp-n">{count}</span></div>
             <div className="poc-tasks">{rows.map(t => <PocTaskRow key={t.entry.ach.id} t={t} />)}</div>
           </div>
         );
       })}
-      {caught.length > 0 && (
-        <>
-          <button type="button" className="poc-caught-row" onClick={onToggleCaught} aria-expanded={showCaught}>
-            <span className="poc-caught-l"><CheckCircle2 size={12} />Caught {caught.length}</span>
-            {!showCaught && <span className="poc-caught-new">newest: {caught.slice(0, 3).map(e => e.names[0]).join(', ')}</span>}
-            <span className="poc-caught-t">{showCaught ? 'Hide' : 'Show'}</span>
-          </button>
-          {showCaught && (
-            <div className="poc-caught">
-              {caught.map(e => (
-                <a key={e.ach.id} href={`../achievement/?id=${e.ach.id}`} className="poc-mini" title={e.names.join(' / ')}>
-                  <img src={`${MEDIA_URL}/Badge/${e.ach.badgeName || '00001'}.png`} alt={e.names.join(' / ')} loading="lazy" />
-                </a>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+      {n > 0 && filter === 'todo' && !tasks.length && <p className="poc-empty">Nothing left to catch here.</p>}
+      {n > 0 && filter === 'caught' && !gotTasks.length && <p className="poc-empty">Nothing caught here yet.</p>}
     </div>
   );
 }
@@ -356,7 +357,6 @@ function GameApp() {
   const [showFriendPicker, setShowFriendPicker]   = useState(false);
   const [pocReference, setPocReference]             = useState(null);
   const [pocSel, setPocSel]                         = useState(null);  // chosen checkpoint key; null = the current one
-  const [pocShowCaught, setPocShowCaught]           = useState(false);
 
   const creds = getCredentials();
   const pocSubset = findPocSubset(gameId);
@@ -1499,7 +1499,7 @@ function GameApp() {
             const sel      = pocCheckpoints[selIdx];
             const after    = selIdx < 0 ? [] : pocCheckpoints.slice(selIdx + 1, selIdx + 4);
             const choose   = (key, toTop) => {
-              setPocSel(key); setPocShowCaught(false);
+              setPocSel(key);
               if (toTop) requestAnimationFrame(() => document.getElementById('poc-top')?.scrollIntoView({
                 behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start',
               }));
@@ -1523,19 +1523,26 @@ function GameApp() {
                     )}
                     <span className="poc-count">{caughtN > 0 ? <b>{caughtN}</b> : 0}/{all.length} caught</span>
                   </div>
-                  {/* Leader chips: the whole route, swipe along and tap one to show it */}
+                  {/* Leader chips: the whole route (cleared, in progress, not started), swipe along and tap one to show it */}
                   <div className="poc-chips" role="group" aria-label="Checkpoints">
                     {pocCheckpoints.map(cp => {
                       const done = pocCleared(cp);
+                      const cur = !done && cp.key === currentCheckpointKey;
                       const n = cp.entries.length;
                       const got = cp.entries.filter(e => e.ach.dateEarned).length;
                       const on = cp.key === selKey;
+                      const state = done ? 'cleared' : cur ? 'in progress' : n === 0 ? 'nothing new' : 'not started';
                       return (
                         <button key={cp.key} type="button" aria-pressed={on} onClick={() => choose(cp.key, false)}
-                          className={`poc-chip${on ? ' on' : ''}${done ? ' done' : ''}${n === 0 ? ' empty' : ''}`}
+                          aria-label={`${cp.leader}, ${state}${n ? `, ${got} of ${n} caught` : ''}`}
+                          className={`poc-chip${on ? ' on' : ''}${done ? ' done' : ''}${cur ? ' cur' : ''}${n === 0 ? ' empty' : ''}`}
                           ref={on ? el => { const row = el?.parentElement; if (row) row.scrollLeft = el.offsetLeft - (row.clientWidth - el.clientWidth) / 2; } : undefined}>
-                          <span className="n">{cp.leader}</span>
+                          <span className="n">
+                            {done ? <CheckCircle2 size={11} className="mk" aria-hidden="true" /> : cur ? <i className="mk dot" aria-hidden="true" /> : null}
+                            {cp.leader}
+                          </span>
                           <span className="c">{n === 0 ? 'no new' : `${got}/${n}`}</span>
+                          {n > 0 && <span className="bar" aria-hidden="true"><i style={{ width: done ? '100%' : `${(got / n) * 100}%` }} /></span>}
                         </button>
                       );
                     })}
@@ -1543,8 +1550,7 @@ function GameApp() {
                 </div>
 
                 {sel && (
-                  <PocCheckpointBody key={sel.key} cp={sel} reference={pocReference} version={version}
-                    showCaught={pocShowCaught} onToggleCaught={() => setPocShowCaught(v => !v)} />
+                  <PocCheckpointBody key={sel.key} cp={sel} reference={pocReference} version={version} />
                 )}
 
                 {after.length > 0 && (

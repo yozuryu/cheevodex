@@ -7,7 +7,8 @@
 - **One checkpoint at a time.** A strip of leader chips at the top holds the whole route, each with how many you've caught. Swipe along and tap one to see it. It opens on the checkpoint you're working towards
 - **Checkpoints named after their leader.** "Falker" and "Chuck" instead of SoulSilver's "Badge I" and "Badge VI", with the badge beside the name in grey; HeartGold's "Johto Badge I - Falkner" no longer says Falkner twice
 - **A to-do grouped by what you do.** Level up (lowest level first, with the level on the right), other evolutions (with how, like "High friendship"), catch (in set order, with where), breed and special encounters. A card above it shows your progress and sums it up: "8 to get before you challenge Falker, all evolutions"
-- **Caught Pokémon fold into one line** with the three newest, and open into every badge when you want them
+- **The chip strip shows where you are.** Cleared checkpoints have a gold check and a full gold bar, the one you're on has a blue dot and a bar of how far along it is, and the rest have an empty bar
+- **To do, Caught or All.** A full-width switch under the card picks what the lists show: what's left (the default), what you've caught, or everything, in the same order (lowest level first, set order). Caught Pokémon show their badge in colour with a gold check
 - **What comes next** at the bottom: the next three checkpoints and what they need, so you can move on without scrolling back up. The version switch is one pill, and the rules sit at the end
 
 ## v26.12.02 — Search opens and closes smoothly
