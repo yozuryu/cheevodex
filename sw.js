@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cheevodex-1797250000';
+const CACHE_NAME = 'cheevodex-1797255500';
 
 // Static assets — cache-first
 const PRECACHE = [

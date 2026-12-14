@@ -138,7 +138,7 @@ Stripe: `w-[3px] self-stretch rounded-full`. Badge: `w-7 h-7 rounded-[2px]`.
 
 ## Professor Oak Challenge Tab
 
-**File:** `game/utils/poc.js` (parsing logic) + inline components in `game/app.js` (`PocEntryRow`, `PocHintLine`, `PocCaughtStrip`, `pocSubtitle`); styles are the `.poc-*` block in `assets/ui.css`
+**File:** `game/utils/poc.js` (parsing logic) + inline components in `game/app.js` (`PocCheckpointBody`, `PocTaskRow`, `pocNeed`, `pocTask`, `pocSummary`, `pocSubtitle`); styles are the `.poc-*` block in `assets/ui.css`
 
 RetroAchievements represents the Professor Oak Challenge (POC) as a **subset game** — its own RA game ID with its own achievement set. The tab shows up when browsing the **subset's own page** directly (e.g. `game/?id=22862`), not the parent game's page — a POC subset already has a normal, independently-browsable game page (with a "Subset of X" link back to the parent, like any other RA subset), so the guide lives there rather than being bolted onto the parent.
 
@@ -183,18 +183,22 @@ RA achievement text doesn't say *where* to find a Pokémon or *what level* it ev
 | `breeding` | Text for baby Pokémon only obtainable by breeding (with incense item if required) |
 | `legendary` / `mythical` | Flags used as a last-resort fallback when no location/evolution/breeding data applies |
 
-`getPocHint(name, reference, version)` in `game/app.js` resolves a species to a hint in that priority order (evolution → location → breeding → legendary flag). If nothing resolves, `PocEntryRow` falls back to showing the achievement's own `description` text rather than nothing.
+`pocNeed(name, reference, version)` in `game/app.js` resolves a species to what it needs, in that priority order: an evolution (by level when `evolveMethod` says "Level N", otherwise another way such as "High friendship" or a stone), a wild catch, breeding, a legendary encounter. `pocTask` turns an entry into a to-do row (its group, sort key, the line under the name and the value on the right). If nothing resolves, the row shows the achievement's own `description`.
 
 ### Layout
 
-**Header**, one block instead of boxes:
-- the version chips and `caught / total` Pokémon (every species entry across checkpoints);
-- the `.dpath` diamond path, one `<button>` per checkpoint (gold cleared, half-filled current). Tapping one opens that checkpoint and scrolls to it (`scroll-margin-top` clears the sticky tab bar);
-- "Next: <leader>, N left" and a **Rules** `<details>` popover with the forum thread link.
+One checkpoint at a time, built from the B design ("to-do by method").
 
-**Checkpoints** are `.dchap` headings (the Achievements tab's chapter style) as toggle buttons, not boxed cards: the leader's name, then `pocSubtitle(cp)` (the checkpoint title minus the name when it repeats it: "Johto Badge I - Falkner" → "Johto Badge I") and, on the current one, "N left". The count is `caught/total`, gold only when above zero; a checkpoint with no species says "nothing new". Only the current checkpoint (`currentCheckpointKey`) is open by default; `pocOpen` holds the ones you open or close, so several can be open at once.
+**Header** (`.poc-top`):
+- the version switch (`.poc-seg`, one pill; the other version is a link to its own subset page) and `caught / total` Pokémon (every species entry across checkpoints);
+- a strip of leader chips (`.poc-chips`), one `<button>` per checkpoint with `caught/total` ("no new" when a checkpoint has no species). The chosen chip is outlined in the accent and scrolled to the middle of the strip; cleared ones show their count in gold, empty ones are dashed. It swipes sideways on a phone.
 
-**Inside a checkpoint**, only what's left gets a row (`PocEntryRow`: greyed badge, name, "pick one" on a choice, the hint on the next line; two columns from `md`). Caught species fold into `PocCaughtStrip`: one line of small badges, newest first, and "Show all N" when they don't fit (a `ResizeObserver` checks the overflow). When everything is caught but the checkpoint isn't cleared, the marker's own text says what clears it.
+**The chosen checkpoint** (`pocSel`, falling back to `currentCheckpointKey`, the first one not cleared, or the last when the run is done):
+- a card (`.poc-card`): the leader's name, then `pocSubtitle(cp)` (the checkpoint title minus the name when it repeats it: "Johto Badge I - Falkner" → "Johto Badge I"), the `caught/total` count (gold only above zero), a progress bar (gold once cleared), and `pocSummary` ("8 to get before you challenge Falker, all evolutions." / "25 to get …, 12 to evolve, 13 to catch.");
+- what's left, grouped by what you do (`POC_GROUPS`): **Level up** (lowest level first, the level on the right), **Other evolutions** (the method on the right), **Catch** (in set order, the first two places and "+N"; the full list in the row's tooltip), **Breed**, **Special encounters**, **Other**. Each row (`PocTaskRow`) links to the achievement page; a "pick one" choice lists each option's need. Two columns from `md`;
+- "Caught N" with the three newest, which opens every caught badge, newest first.
+
+**After <leader>** lists the next three checkpoints with what they need ("25 to catch", "nothing new", or `N/N` in gold when cleared). Tapping one chooses it and scrolls back up to the chips. Then a **Challenge rules** `<details>` with the forum thread link.
 
 ## Caching
 
