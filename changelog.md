@@ -10,6 +10,7 @@
 - **The chip strip shows where you are.** Cleared checkpoints have a gold check and a full gold bar, the one you're on has a blue dot and a bar of how far along it is, and the rest have an empty bar
 - **To do, Caught or All.** A full-width switch under the card picks what the lists show: what's left (the default), what you've caught, or everything, in the same order (lowest level first, set order). Caught Pokémon show their badge in colour with a gold check
 - **What comes next** at the bottom: the next three checkpoints and what they need, so you can move on without scrolling back up. The version switch is one pill, and the rules sit at the end
+- **A shorter header on subset pages.** The SUBSET tag sits beside the subset's name instead of on a line of its own, and Hardcore / Softcore joins the console line, so the page starts higher. "Subset of" stays where it was
 
 ## v26.12.02 — Search opens and closes smoothly
 

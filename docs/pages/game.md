@@ -37,7 +37,7 @@ The game page is the game's **dex entry**: "Dex No.<RA game ID>" above the title
 
 ## Dex Record
 
-Under the title (CHV-040, replaced the Savepoint-style completion card): a `.dring` with the % (blue, gold + glow at 100%), then Achievements (earned/total), Points (earned/total) and Played (or Players without playtime) as `.dledger` index lines (stacked on phones, three across from md), then the progression as a `.dpath` of diamonds (one per progression / win-condition achievement up to 20; longer chains grouped, a partly done group half-lit) with the done count. A Hardcore / Softcore tag sits under the meta line once anything is unlocked.
+Under the title (CHV-040, replaced the Savepoint-style completion card): a `.dring` with the % (blue, gold + glow at 100%), then Achievements (earned/total), Points (earned/total) and Played (or Players without playtime) as `.dledger` index lines (stacked on phones, three across from md), then the progression as a `.dpath` of diamonds (one per progression / win-condition achievement up to 20; longer chains grouped, a partly done group half-lit) with the done count. A Hardcore / Softcore tag sits at the end of the console line ("Nintendo DS · RA") once anything is unlocked.
 
 ## Achievement Controls
 
@@ -211,7 +211,7 @@ One checkpoint at a time, built from the B design ("to-do by method").
 
 ### Header
 
-The hero is a `.phead` (`assets/ui.css`): the game's in-game or title art blurred behind (`ArtBg` variant `art-header`, parent game's art for subsets; plain charcoal if none loads) with the gold/blue glows; the icon sits in `.phead-av.game`, ringed gold when mastered/completed and silver when beaten.
+The hero is a `.phead` (`assets/ui.css`): the game's in-game or title art blurred behind (`ArtBg` variant `art-header`, parent game's art for subsets; plain charcoal if none loads) with the gold/blue glows; the icon sits in `.phead-av.game`, ringed gold when mastered/completed and silver when beaten. On a subset, a SUBSET tag sits beside the subset's name on one line under the title, with the "Subset of <parent>" pill below it.
 
 ```jsx
 <div className="relative max-w-4xl mx-auto px-4 md:px-8 pt-8 pb-4 md:pt-5">

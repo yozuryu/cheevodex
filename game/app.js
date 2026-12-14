@@ -676,11 +676,6 @@ function GameApp() {
                     <h1 className="text-[18px] md:text-[22px] font-semibold text-ink leading-tight art-shadow">
                       {parsed?.baseTitle || game.title}
                     </h1>
-                    {parsed?.isSubset && (
-                      <span className="text-[10px] font-bold uppercase tracking-[0.07em] px-1.5 py-[2px] rounded-[2px] border border-gold/30 bg-gold/10 text-gold-dim shrink-0 mt-1">
-                        Subset
-                      </span>
-                    )}
                     {parsed?.tags?.map(tag => {
                       const tc = TILDE_TAG_COLORS[tag] || TILDE_TAG_COLORS['Prototype'];
                       return (
@@ -709,15 +704,19 @@ function GameApp() {
                     )}
                   </div>
 
-                  {parsed?.isSubset && parsed?.subsetName && (
-                    <div className="text-[11px] text-gold-dim mb-1">{parsed.subsetName}</div>
+                  {/* A subset: the tag beside its name, on one line */}
+                  {parsed?.isSubset && (
+                    <div className="flex items-center gap-1.5 mb-1.5 min-w-0">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.07em] px-1.5 py-[1px] rounded-[2px] border border-gold/30 bg-gold/10 text-gold-dim shrink-0">Subset</span>
+                      {parsed.subsetName && <span className="text-[11px] text-gold-dim truncate">{parsed.subsetName}</span>}
+                    </div>
                   )}
 
                   {parsed?.isSubset && parentGame && (
-                    <div className="flex items-center gap-1.5 mb-2 bg-black/40 backdrop-blur-sm rounded-[3px] px-1.5 py-[3px] w-fit">
+                    <div className="flex items-center gap-1.5 mb-2 bg-black/40 backdrop-blur-sm rounded-[3px] px-1.5 py-[3px] w-fit max-w-full">
                       <img src={getMediaUrl(parentGame.imageIcon)} alt={parentGame.title}
                         className="w-4 h-4 rounded-[2px] border border-well object-cover shrink-0 bg-black" />
-                      <span className="text-[10px] text-ink-2">Subset of</span>
+                      <span className="text-[10px] text-ink-2 shrink-0">Subset of</span>
                       <a href={`?id=${game.parentGameId}`}
                         className="text-[10px] text-ink hover:text-ink transition-colors truncate max-w-[200px]">
                         {parseTitle(parentGame.title).baseTitle}
@@ -725,20 +724,15 @@ function GameApp() {
                     </div>
                   )}
 
-                  <div className="flex items-center gap-2 flex-wrap text-[10px] mb-3">
+                  {/* One meta line: console, RA link, and the mode once anything is unlocked */}
+                  <div className="flex items-center gap-x-1.5 gap-y-1.5 flex-wrap text-[10px]">
                     <span className="flex items-center gap-1 text-accent"><Gamepad2 size={10} className="shrink-0" />{game.consoleName}</span>
                     <span className="text-ink-3 select-none">·</span>
                     <a href={`${SITE_URL}/game/${gameId}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-ink-3 hover:text-accent transition-colors"><ExternalLink size={10} className="shrink-0" />RA</a>
+                    {unlockedCount > 0 && (game.numAwardedToUserHardcore > 0
+                      ? <span className="font-bold uppercase tracking-[0.07em] px-1.5 py-[1px] rounded-[2px] border border-gold/40 text-gold bg-well/60 flex items-center gap-1"><Flame size={10} />Hardcore</span>
+                      : <span className="font-bold uppercase tracking-[0.07em] px-1.5 py-[1px] rounded-[2px] border border-line-2 text-ink-2 bg-well/60 flex items-center gap-1"><Feather size={10} />Softcore</span>)}
                   </div>
-
-                  {/* Mode: hardcore once any unlock was hardcore */}
-                  {unlockedCount > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mb-1">
-                      {game.numAwardedToUserHardcore > 0
-                        ? <span className="text-[10px] font-bold uppercase tracking-[0.07em] px-1.5 py-[1px] rounded-[2px] border border-gold/40 text-gold bg-well/60 flex items-center gap-1"><Flame size={10} />Hardcore</span>
-                        : <span className="text-[10px] font-bold uppercase tracking-[0.07em] px-1.5 py-[1px] rounded-[2px] border border-line-2 text-ink-2 bg-well/60 flex items-center gap-1"><Feather size={10} />Softcore</span>}
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
