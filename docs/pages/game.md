@@ -138,7 +138,7 @@ Stripe: `w-[3px] self-stretch rounded-full`. Badge: `w-7 h-7 rounded-[2px]`.
 
 ## Professor Oak Challenge Tab
 
-**File:** `game/utils/poc.js` (parsing logic) + inline components in `game/app.js` (`PocEntryRow`, `PocHintLine`)
+**File:** `game/utils/poc.js` (parsing logic) + inline components in `game/app.js` (`PocEntryRow`, `PocHintLine`, `PocCaughtStrip`, `pocSubtitle`); styles are the `.poc-*` block in `assets/ui.css`
 
 RetroAchievements represents the Professor Oak Challenge (POC) as a **subset game** — its own RA game ID with its own achievement set. The tab shows up when browsing the **subset's own page** directly (e.g. `game/?id=22862`), not the parent game's page — a POC subset already has a normal, independently-browsable game page (with a "Subset of X" link back to the parent, like any other RA subset), so the guide lives there rather than being bolted onto the parent.
 
@@ -155,7 +155,7 @@ export const POC_GAMES = {
 };
 ```
 
-The tab only appears in the tab bar when `findPocSubset(gameId)` returns non-null. If the subset has siblings under the same parent (e.g. HeartGold's page links to SoulSilver's), an "Also see" row renders plain links to `?id=<siblingId>&tab=poc` — navigating to the sibling's own page, not an in-place data switch.
+The tab only appears in the tab bar when `findPocSubset(gameId)` returns non-null. If the subset has siblings under the same parent (e.g. HeartGold's page links to SoulSilver's), the header shows every version as chips (`.fchip`, the open one `.on`), from `POC_GAMES[parentId].subsets`; the others are plain links to `?id=<siblingId>&tab=poc`, navigating to the sibling's own page, not an in-place data switch.
 
 ### Data fetch
 
@@ -167,6 +167,7 @@ POC subsets are community-authored and use inconsistent wording between sets (co
 
 - `classifyPocAchievement(ach)` — pattern-matches `ach.description` (and in a few cases `ach.title`, e.g. starter-choice achievements) into a **marker** (a checkpoint-clear achievement like "Defeat Falkner with 41 pokemon caught" / LeafGreen's "… with 19 Pokémon registered …", carrying a target Pokédex count), a **species** entry (a single catch requirement, possibly a multi-choice like a starter, or "X and Y" where both are required), or **extra** (part of the set but not one species — LeafGreen's habitat achievements), which isn't listed. Supported subsets: HeartGold/SoulSilver, Red/Blue, Yellow, FireRed/LeafGreen.
 - `buildPocCheckpoints(achievements, { moves })` — sorts achievements by ID, then buckets every species entry into the next marker achievement that follows it in ID order. Anything after the last marker becomes a trailing "Finale" checkpoint (used when the final legendary isn't gated behind its own marker achievement, e.g. SoulSilver's Groudon). `moves` is the subset's optional `{ speciesAchId: markerAchId }` override from `POC_GAMES`, for the rare achievement whose ID sits in the wrong place — e.g. SoulSilver's Pikachu (`298763`) has an early ID but is Kanto-only, so it's pinned to Badge IX (`299119`).
+- **Leader names.** Each checkpoint's `leader` comes from its marker text (`extractLeader`): "Defeat Chuck and obtain …" → Chuck, "Defeat the Champion of Johto while …" → Champion of Johto, and Red/Blue's "Obtain the Boulder Badge from Brock …" / "… by defeating Brock …" → Brock. SoulSilver and Red title their checkpoints "Badge I"…, so the title alone says nothing. When the text names no one (a "Capture X …" marker) `leader` falls back to the title. The author's own spelling is kept (SoulSilver's "Falker").
 - `checkPocTargets(checkpoints)` — compares each checkpoint's running species count with its marker's target ("…while having all 43 available Pokemon") and returns the mismatches. A mismatch means something is grouped under the wrong checkpoint. The Game page logs them with `console.warn('[POC] …')` when **Debug Mode** is on. A "Capture X with N pokemon caught" marker counts N *before* X, so its own species is left out of that check.
 
 This means adding support for a new POC subset (a different game) only requires adding an entry to `POC_GAMES` — no parsing changes, as long as the achievement text follows one of the known phrasings in `poc.js`. See [`docs/poc-data-generation.md`](../poc-data-generation.md) for the full walkthrough of adding a new game (finding the subset ID, generating reference data, wiring up the config).
@@ -184,9 +185,16 @@ RA achievement text doesn't say *where* to find a Pokémon or *what level* it ev
 
 `getPocHint(name, reference, version)` in `game/app.js` resolves a species to a hint in that priority order (evolution → location → breeding → legendary flag). If nothing resolves, `PocEntryRow` falls back to showing the achievement's own `description` text rather than nothing.
 
-### Accordion UI
+### Layout
 
-One collapsible section per checkpoint (gym leader / Elite Four / Champion / finale). The checkpoint containing the first not-yet-cleared marker achievement auto-expands on load (`currentCheckpointKey`); clicking a header toggles `expandedCheckpoint` (only one open at a time). Each checkpoint header shows a cleared checkmark (from the marker achievement's own unlock state) and a `caught / total` count for its species entries. Unlocked species show a caught badge; locked species show their hint from the reference data (or achievement description fallback).
+**Header**, one block instead of boxes:
+- the version chips and `caught / total` Pokémon (every species entry across checkpoints);
+- the `.dpath` diamond path, one `<button>` per checkpoint (gold cleared, half-filled current). Tapping one opens that checkpoint and scrolls to it (`scroll-margin-top` clears the sticky tab bar);
+- "Next: <leader>, N left" and a **Rules** `<details>` popover with the forum thread link.
+
+**Checkpoints** are `.dchap` headings (the Achievements tab's chapter style) as toggle buttons, not boxed cards: the leader's name, then `pocSubtitle(cp)` (the checkpoint title minus the name when it repeats it: "Johto Badge I - Falkner" → "Johto Badge I") and, on the current one, "N left". The count is `caught/total`, gold only when above zero; a checkpoint with no species says "nothing new". Only the current checkpoint (`currentCheckpointKey`) is open by default; `pocOpen` holds the ones you open or close, so several can be open at once.
+
+**Inside a checkpoint**, only what's left gets a row (`PocEntryRow`: greyed badge, name, "pick one" on a choice, the hint on the next line; two columns from `md`). Caught species fold into `PocCaughtStrip`: one line of small badges, newest first, and "Show all N" when they don't fit (a `ResizeObserver` checks the overflow). When everything is caught but the checkpoint isn't cleared, the marker's own text says what clears it.
 
 ## Caching
 

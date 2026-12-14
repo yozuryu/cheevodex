@@ -89,6 +89,25 @@ function extractMarkerSpecies(description) {
   return null;
 }
 
+// The leader a checkpoint is named after, from its text: SoulSilver and Red title their checkpoints
+// "Badge I"…, so the title alone says nothing. "Defeat Chuck and obtain the Storm Badge …" → "Chuck",
+// "Defeat the Champion of Johto while …" → "Champion of Johto", Red/Blue's "Obtain the Boulder Badge
+// from Brock …" / "… by defeating Brock …" → "Brock". Null when the text names no one (a "Capture X …"
+// marker); the caller falls back to the title.
+const LEADER_END = '(?=\\s+(?:to|and)\\s+(?:obtain|earn|get)\\b|\\s+while\\b|\\s+with\\b|\\s+after\\b|,|\\.?\\s*$)';
+const LEADER_PATTERNS = [
+  new RegExp(`^Defeat\\s+(?:the\\s+)?(.+?)${LEADER_END}`, 'i'),
+  new RegExp(`^Obtain the .+? Badge (?:from|by defeating)\\s+(?:the\\s+)?(.+?)${LEADER_END}`, 'i'),
+];
+function extractLeader(description) {
+  for (const p of LEADER_PATTERNS) {
+    const m = description.match(p);
+    const name = m && m[1].trim();
+    if (name && name.length <= 30) return name;
+  }
+  return null;
+}
+
 const SPECIES_PATTERNS = [
   /^Register (.+?)(?: as obtained| in your)/i,                                                          // "Register Pidgey as obtained in your Pokédex before ..."
   /^Select (.+?) as your starter Pokemon/i,                                                              // "Select Charmander, Bulbasaur, or Squirtle as your starter Pokemon."
@@ -202,7 +221,7 @@ export function buildPocCheckpoints(achievements, { moves = {} } = {}) {
 
   const markers = classified
     .filter(x => x.c.kind === 'marker')
-    .map(x => ({ id: x.ach.id, markerAch: x.ach, leader: x.ach.title, target: x.c.target, speciesName: x.c.speciesName, entries: [] }));
+    .map(x => ({ id: x.ach.id, markerAch: x.ach, leader: extractLeader(x.ach.description) || x.ach.title, target: x.c.target, speciesName: x.c.speciesName, entries: [] }));
 
   const trailing = [];
   for (const { ach, c } of classified) {

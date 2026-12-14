@@ -800,6 +800,72 @@ button.dexc-cell:hover { background: rgb(var(--c-box-hi) / 0.8); }
 .dpath-n { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--gold); white-space: nowrap; }
 .dpath-n span { color: var(--ink-3); font-weight: 400; }
 
+/* Professor Oak tab: one header (version chips, count, a diamond per checkpoint that jumps to it,
+   the next leader and a Rules popover), then the run as chapters. Cleared and future checkpoints
+   fold to their heading; the open one lists only what's left, with caught Pokémon as a badge strip. */
+.poc-top { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; margin-bottom: 4px; }
+.poc-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.poc-vers { display: flex; gap: 6px; }
+.poc-count { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.poc-count b { color: var(--gold); font-weight: 600; }
+.poc-path .dpath-t { height: 20px; }
+.dpath-t > button { position: relative; z-index: 1; width: 9px; height: 9px; padding: 0; transform: rotate(45deg); background: var(--well); border: 1px solid var(--line-2); flex-shrink: 0; cursor: pointer; transition: border-color 150ms, transform 150ms; }
+.dpath-t > button::before { content: ''; position: absolute; inset: -8px; } /* a thumb-sized target around the 9px diamond */
+.dpath-t > button:hover { border-color: var(--ink-3); transform: rotate(45deg) scale(1.25); }
+.dpath-t > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.dpath-t > button.on { background: var(--gold); border-color: var(--gold-hi); box-shadow: 0 0 6px rgb(var(--c-gold) / 0.55); }
+.dpath-t > button.part { background: var(--gold-dim); border-color: var(--gold); }
+.poc-now { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--ink-2); }
+.poc-now b { color: var(--ink); font-weight: 600; }
+.poc-rules { position: relative; }
+.poc-rules summary { list-style: none; cursor: pointer; font-size: 12px; color: var(--accent); }
+.poc-rules summary::-webkit-details-marker { display: none; }
+.poc-rules summary:hover { color: var(--accent-hi); }
+.poc-rules summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.poc-rules-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(320px, calc(100vw - 32px)); padding: 10px 12px; background: var(--bar); border: 1px solid var(--line-2); border-radius: 3px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.5); }
+.poc-rules-pop p { font-size: 12px; line-height: 1.5; color: var(--ink); margin: 0; }
+.poc-rules-pop a { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 11.5px; color: var(--accent); text-decoration: none; }
+.poc-rules-pop a:hover { color: var(--accent-hi); }
+
+.poc-cp { scroll-margin-top: 96px; }
+.poc-head { width: 100%; align-items: center; background: none; border-left: 0; border-right: 0; border-top: 0; cursor: pointer; text-align: left; font: inherit; padding: 12px 2px 8px; margin-bottom: 0; }
+.poc-head:hover .dchap-t { color: var(--accent-hi); }
+.poc-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.poc-cp.done:not(.cur) .dchap-t { color: var(--ink-2); font-weight: 500; }
+.poc-cp.cur .dchap-t { color: var(--accent-hi); }
+.poc-dot { width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--ink-4); flex-shrink: 0; }
+.poc-cp.cur .poc-dot { border-color: var(--accent); background: rgb(var(--c-accent) / 0.18); }
+.poc-head .dchap-s { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poc-head .dchap-t { white-space: nowrap; }
+.poc-none { font-family: var(--font); color: var(--ink-3); }
+.poc-chev { flex-shrink: 0; color: var(--ink-3); transition: transform 150ms; }
+.poc-head[aria-expanded="true"] .poc-chev { transform: rotate(180deg); }
+.poc-body { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 14px; }
+.poc-rows { display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 768px) { .poc-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; } }
+.poc-row { display: flex; align-items: flex-start; gap: 10px; padding: 7px 2px; border-bottom: 1px solid rgb(var(--c-line) / 0.5); min-width: 0; }
+.poc-badge { width: 32px; height: 32px; flex-shrink: 0; border-radius: 2px; overflow: hidden; background: var(--well); border: 1px solid var(--line); display: block; }
+.poc-badge img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) brightness(0.55); transition: filter 150ms; }
+.poc-badge:hover img { filter: none; }
+.poc-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.poc-name { font-size: 13px; font-weight: 500; color: var(--ink); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.poc-pick { font-size: 11px; font-weight: 400; color: var(--ink-3); }
+.poc-hint { display: flex; align-items: flex-start; gap: 5px; font-size: 11.5px; line-height: 1.4; color: var(--ink-2); }
+.poc-hint svg { flex-shrink: 0; margin-top: 2px; }
+.poc-hint-desc { color: var(--ink-3); }
+.poc-note { font-size: 12px; color: var(--ink-3); padding: 4px 2px; margin: 0; }
+.poc-caught-wrap { display: flex; align-items: flex-start; gap: 8px; padding: 2px; }
+.poc-caught-l { display: inline-flex; align-items: center; gap: 4px; height: 24px; flex-shrink: 0; font-size: 11.5px; color: var(--gold); white-space: nowrap; }
+.poc-caught { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 1px; max-height: 26px; overflow: hidden; } /* one line until Show all */
+.poc-caught.all { max-height: none; }
+.poc-more { flex-shrink: 0; height: 24px; padding: 0; background: none; border: 0; font: inherit; font-size: 11.5px; color: var(--accent); cursor: pointer; white-space: nowrap; }
+.poc-more:hover { color: var(--accent-hi); }
+.poc-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.poc-mini { width: 22px; height: 22px; border-radius: 2px; overflow: hidden; border: 1px solid rgb(var(--c-gold) / 0.35); display: block; }
+.poc-mini img { width: 100%; height: 100%; object-fit: cover; }
+.poc-mini:focus-visible, .poc-badge:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .dpath-t > button, .poc-chev, .poc-badge img { transition: none; } }
+
 /* Game rows: the count beside a small ring, in place of Savepoint's thin bar */
 .grow-prog.dprog { width: auto; flex-direction: row; align-items: center; gap: 8px; }
 .grow-prog.dprog .gcount { order: 1; }

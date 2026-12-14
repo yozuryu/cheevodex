@@ -10,7 +10,7 @@ import { getCredentials, clearCredentials, getGameInfoAndUserProgress, getGameHa
 import { Topbar, Footer } from '../assets/ui.js';
 import { TabBar, useSwipeTabs } from '../assets/tabs.js';
 import { ArtBg } from '../assets/sheet.js';
-import { findPocSubset, buildPocCheckpoints, checkPocTargets } from './utils/poc.js';
+import { POC_GAMES, findPocSubset, buildPocCheckpoints, checkPocTargets } from './utils/poc.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -160,11 +160,11 @@ function AchievementRow({ ach, totalPlayersCasual, totalPlayersHardcore, extAch,
 function getPocHint(name, reference, version) {
   const ref = reference?.[name];
   if (!ref) return null;
-  if (ref.evolvesFrom) return { icon: 'evolve', text: `Evolves from ${ref.evolvesFrom} — ${ref.evolveMethod}` };
+  if (ref.evolvesFrom) return { icon: 'evolve', text: `Evolves from ${ref.evolvesFrom}, ${ref.evolveMethod}` };
   const locs = ref.locations?.[version];
-  if (locs && locs.length) return { icon: 'location', text: locs.slice(0, 3).join('; ') };
+  if (locs && locs.length) return { icon: 'location', text: locs.slice(0, 2).join(', ') + (locs.length > 2 ? ` +${locs.length - 2}` : ''), full: locs.join('\n') };
   if (ref.breeding) return { icon: 'breed', text: ref.breeding };
-  if (ref.legendary || ref.mythical) return { icon: 'legendary', text: 'Legendary encounter — check the guide for details' };
+  if (ref.legendary || ref.mythical) return { icon: 'legendary', text: 'Legendary encounter, see the guide' };
   return null;
 }
 
@@ -175,50 +175,88 @@ const POC_HINT_STYLE = {
   legendary: { Icon: Sparkles,      color: 'var(--gold)' },
 };
 
-function PocHintLine({ icon, text }) {
+function PocHintLine({ icon, text, full }) {
   const { Icon, color } = POC_HINT_STYLE[icon] || POC_HINT_STYLE.location;
   return (
-    <p className="flex items-start gap-1.5 text-[10px] text-ink-2 leading-snug">
-      <Icon size={10} className="shrink-0 mt-[1px]" style={{ color }} />
+    <span className="poc-hint" title={full || undefined}>
+      <Icon size={11} style={{ color }} />
       <span>{text}</span>
-    </p>
+    </span>
   );
 }
 
+// One Pokémon still to catch: badge, name, and where to find it on the same line
 function PocEntryRow({ entry, reference, version }) {
-  const unlocked = !!entry.ach.dateEarned;
   const displayName = entry.names.join(' / ');
-  const structuredHints = entry.isChoice
-    ? entry.names.map(n => ({ name: n, hint: getPocHint(n, reference, version) })).filter(x => x.hint)
-    : [{ name: entry.names[0], hint: getPocHint(entry.names[0], reference, version) }].filter(x => x.hint);
+  const hints = (entry.isChoice ? entry.names : [entry.names[0]])
+    .map(n => ({ name: n, hint: getPocHint(n, reference, version) }))
+    .filter(x => x.hint);
 
   return (
-    <div className={`flex items-start gap-2.5 px-3 py-2 ${unlocked ? 'bg-box-hi' : ''}`}>
-      <a href={`../achievement/?id=${entry.ach.id}`}
-        className="relative shrink-0 w-8 h-8 rounded-[2px] border border-well overflow-hidden bg-black hover:scale-105 transition-transform block">
-        <img
-          src={`${MEDIA_URL}/Badge/${entry.ach.badgeName || '00001'}.png`}
-          alt={displayName}
-          className={`w-full h-full object-cover ${!unlocked ? 'grayscale brightness-40' : ''}`}
-        />
+    <div className="poc-row">
+      <a href={`../achievement/?id=${entry.ach.id}`} className="poc-badge" aria-label={displayName}>
+        <img src={`${MEDIA_URL}/Badge/${entry.ach.badgeName || '00001'}.png`} alt="" loading="lazy" />
       </a>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
-          <span className={`text-[11px] font-medium ${unlocked ? 'text-gold' : 'text-ink'}`}>{displayName}</span>
-          {unlocked && <CheckCircle2 size={11} className="shrink-0" style={{ color: 'var(--gold)' }} />}
-        </div>
-        {!unlocked && (
-          structuredHints.length > 0 ? (
-            <div className="flex flex-col gap-1 mt-0.5">
-              {structuredHints.map(({ name, hint }) => (
-                <PocHintLine key={name} icon={hint.icon} text={entry.isChoice ? `${name}: ${hint.text}` : hint.text} />
-              ))}
-            </div>
-          ) : (
-            <p className="text-[10px] text-ink-3 italic mt-0.5">{entry.ach.description}</p>
-          )
-        )}
+      <div className="poc-txt">
+        <span className="poc-name">
+          {displayName}
+          {entry.isChoice && <span className="poc-pick">pick one</span>}
+        </span>
+        {hints.length > 0
+          ? hints.map(({ name, hint }) => (
+              <PocHintLine key={name} icon={hint.icon} full={hint.full}
+                text={entry.isChoice ? `${name}: ${hint.text}` : hint.text} />
+            ))
+          : <span className="poc-hint poc-hint-desc">{entry.ach.description}</span>}
       </div>
+    </div>
+  );
+}
+
+// The checkpoint's own title under the leader's name, minus the name when the title repeats it:
+// "Johto Badge I - Falkner" → "Johto Badge I"; SoulSilver's bare "Badge I" stays as it is
+function pocSubtitle(cp) {
+  if (!cp.title || cp.title.toLowerCase() === cp.leader.toLowerCase()) return null;
+  const i = cp.title.toLowerCase().indexOf(cp.leader.toLowerCase());
+  const t = i < 0 ? cp.title : (cp.title.slice(0, i) + cp.title.slice(i + cp.leader.length));
+  return t.replace(/^[\s\-–:]+|[\s\-–:]+$/g, '').trim() || null;
+}
+
+// Caught Pokémon fold into one line of small badges, newest first, so the list above is only
+// what's left; "Show all" opens the rest (Kanto alone can add 150)
+function PocCaughtStrip({ entries }) {
+  const [all, setAll] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const ref = useRef(null);
+  const sorted = useMemo(
+    () => [...entries].sort((a, b) => String(b.ach.dateEarned).localeCompare(String(a.ach.dateEarned))),
+    [entries]
+  );
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setOverflows(el.scrollHeight > el.clientHeight + 2);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [sorted.length]);
+  if (!entries.length) return null;
+  return (
+    <div className="poc-caught-wrap">
+      <span className="poc-caught-l"><CheckCircle2 size={11} />Caught {entries.length}</span>
+      <div ref={ref} className={`poc-caught${all ? ' all' : ''}`}>
+        {sorted.map(e => (
+          <a key={e.ach.id} href={`../achievement/?id=${e.ach.id}`} className="poc-mini" title={e.names.join(' / ')}>
+            <img src={`${MEDIA_URL}/Badge/${e.ach.badgeName || '00001'}.png`} alt={e.names.join(' / ')} loading="lazy" />
+          </a>
+        ))}
+      </div>
+      {(overflows || all) && (
+        <button type="button" className="poc-more" onClick={() => setAll(v => !v)} aria-expanded={all}>
+          {all ? 'Show less' : `Show all ${entries.length}`}
+        </button>
+      )}
     </div>
   );
 }
@@ -268,7 +306,7 @@ function GameApp() {
   const [loadingFriendData, setLoadingFriendData] = useState(false);
   const [showFriendPicker, setShowFriendPicker]   = useState(false);
   const [pocReference, setPocReference]             = useState(null);
-  const [expandedCheckpoint, setExpandedCheckpoint] = useState(null);
+  const [pocOpen, setPocOpen]                       = useState({}); // checkpoint key → open, over the default (only the current one open)
 
   const creds = getCredentials();
   const pocSubset = findPocSubset(gameId);
@@ -455,10 +493,6 @@ function GameApp() {
   const tabContentRef = useRef(null);
   const tabIds = ['achievements', 'details', 'leaderboards', 'community', 'hashes', ...(pocSubset ? ['poc'] : [])];
   useSwipeTabs(tabContentRef, tabIds, tab, switchTab, !loading && !error && !!game);
-
-  useEffect(() => {
-    if (expandedCheckpoint === null && currentCheckpointKey) setExpandedCheckpoint(currentCheckpointKey);
-  }, [currentCheckpointKey]);
 
   const parsed   = useMemo(() => game ? parseTitle(game.title) : null, [game]);
   const achList  = useMemo(() => game ? Object.values(game.achievements) : [], [game]);
@@ -1404,101 +1438,115 @@ function GameApp() {
             </div>
           )}
 
-          {/* ── Professor Oak Challenge tab ── */}
-          {tab === 'poc' && pocSubset && (
-            <div className="flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-4">
-
-              {/* Sibling version links */}
-              {pocSubset.siblings.length > 0 && (
-                <div className="flex items-center gap-1.5 mb-3 flex-wrap">
-                  <span className="text-[10px] uppercase tracking-wider text-ink-3">Also see</span>
-                  {pocSubset.siblings.map(s => (
-                    <a key={s.id} href={`?id=${s.id}&tab=poc`}
-                      className="text-[10px] font-semibold uppercase tracking-wider px-2 py-[3px] rounded-sm border bg-well text-ink-2 border-line-2 hover:text-ink hover:border-ink-3 transition-colors">
-                      {s.label}
-                    </a>
-                  ))}
-                </div>
-              )}
-
-              {/* Rules blurb */}
-              <div className="flex items-start gap-2.5 px-3 py-2.5 mb-4 bg-accent/[0.06] border border-line rounded-[2px]">
-                <Compass size={14} className="shrink-0 mt-0.5" style={{ color: 'var(--accent)' }} />
-                <div className="flex-1 min-w-0">
-                  <p className="text-[11px] text-ink leading-snug">
-                    Catch (and evolve to the required stage) every available Pokémon in this version before each checkpoint below — no trading in unavailable Pokémon, no version exclusives from the other game, no glitches.
-                  </p>
-                  {game.forumTopicId && (
-                    <a href={`${SITE_URL}/viewtopic.php?t=${game.forumTopicId}`} target="_blank" rel="noreferrer"
-                      className="inline-flex items-center gap-1 mt-1.5 text-[10px] text-accent hover:text-accent-hi transition-colors">
-                      <MessageSquare size={10} /> Full rules on the forum thread
-                    </a>
-                  )}
-                </div>
-              </div>
-
-              {(() => {
-                const totalAch    = achList.length;
-                const unlockedAch = unlockedCount;
-                const pct = totalAch > 0 ? (unlockedAch / totalAch) * 100 : 0;
-                const version = pocSubset.version;
-
-                return (
-                  <>
-                    {/* Overall progress */}
-                    <div className="flex items-center gap-2 mb-4">
-                      <div className="flex-1 bg-well h-[5px] rounded-full overflow-hidden">
-                        <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: pct === 100 ? 'var(--gold)' : 'var(--accent)' }} />
+          {/* ── Professor Oak Challenge tab: one header line, then the run as chapters ── */}
+          {tab === 'poc' && pocSubset && (() => {
+            const version  = pocSubset.version;
+            const versions = POC_GAMES[pocSubset.parentId]?.subsets ?? [];
+            const all      = pocCheckpoints.flatMap(cp => cp.entries);
+            const caughtN  = all.filter(e => e.ach.dateEarned).length;
+            const clearedN = pocCheckpoints.filter(cp => cp.markerAch?.dateEarned).length;
+            const current  = pocCheckpoints.find(cp => cp.key === currentCheckpointKey);
+            const curLeft  = current ? current.entries.filter(e => !e.ach.dateEarned).length : 0;
+            const allDone  = pocCheckpoints.length > 0 && pocCheckpoints.every(cp => cp.markerAch ? cp.markerAch.dateEarned : cp.entries.every(e => e.ach.dateEarned));
+            const isOpen   = cp => pocOpen[cp.key] ?? (cp.key === currentCheckpointKey && !allDone);
+            const jump = key => {
+              setPocOpen(o => ({ ...o, [key]: true }));
+              requestAnimationFrame(() => document.getElementById(`poc-${key}`)?.scrollIntoView({
+                behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start',
+              }));
+            };
+            const n = pocCheckpoints.length;
+            return (
+              <div className="flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-4">
+                <div className="poc-top">
+                  <div className="poc-bar">
+                    {versions.length > 1 && (
+                      <div className="poc-vers" role="group" aria-label="Version">
+                        {versions.map(v => v.id === pocSubset.id
+                          ? <span key={v.id} className="fchip on" aria-current="page">{v.label}</span>
+                          : <a key={v.id} className="fchip" href={`?id=${v.id}&tab=poc`}>{v.label}</a>)}
                       </div>
-                      <span className="text-[10px] font-semibold shrink-0" style={{ color: pct === 100 ? 'var(--gold)' : 'var(--accent)' }}>
-                        {unlockedAch} / {totalAch}
+                    )}
+                    <span className="poc-count">{caughtN > 0 ? <b>{caughtN}</b> : 0}/{all.length} caught</span>
+                  </div>
+
+                  {n > 0 && (
+                    <div className="dpath poc-path">
+                      <span className="dpath-t" style={{ '--done': n > 1 ? `calc((100% - 8px) * ${Math.max(0, clearedN - 1) / (n - 1)})` : '0%' }}>
+                        {pocCheckpoints.map(cp => {
+                          const done = cp.markerAch ? !!cp.markerAch.dateEarned : cp.entries.every(e => e.ach.dateEarned);
+                          const cls = done ? 'on' : cp.key === currentCheckpointKey ? 'part' : '';
+                          return <button key={cp.key} type="button" className={cls} title={cp.leader}
+                            aria-label={`${cp.leader}${done ? ', cleared' : cp.key === currentCheckpointKey ? ', current' : ''}`}
+                            onClick={() => jump(cp.key)} />;
+                        })}
                       </span>
                     </div>
+                  )}
 
-                    {/* Checkpoint accordion */}
-                    <div className="flex flex-col gap-1.5">
-                      {pocCheckpoints.map(cp => {
-                        const caught = cp.entries.filter(e => e.ach.dateEarned).length;
-                        const cleared = !!cp.markerAch?.dateEarned;
-                        const isOpen = expandedCheckpoint === cp.key;
-                        return (
-                          <div key={cp.key} className="bg-box border border-line rounded-[2px] overflow-hidden">
-                            <button type="button" onClick={() => setExpandedCheckpoint(isOpen ? null : cp.key)}
-                              className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-box-hi transition-colors text-left">
-                              {cleared
-                                ? <CheckCircle2 size={14} className="shrink-0" style={{ color: 'var(--gold)' }} />
-                                : <span className="shrink-0 w-[14px] h-[14px] rounded-full border border-ink-3" />}
-                              <div className="flex-1 min-w-0">
-                                <span className="text-[12px] font-medium text-ink">{cp.leader}</span>
-                                {cp.title !== cp.leader && <span className="text-[10px] text-ink-3 ml-1.5">{cp.title}</span>}
-                              </div>
-                              {cp.entries.length > 0 && (
-                                <span className="text-[10px] font-semibold shrink-0" style={{ color: caught === cp.entries.length ? 'var(--gold)' : 'var(--accent)' }}>
-                                  {caught} / {cp.entries.length}
-                                </span>
-                              )}
-                              <ChevronDown size={13} className="shrink-0 text-ink-3 transition-transform" style={{ transform: isOpen ? 'rotate(180deg)' : 'none' }} />
-                            </button>
+                  <div className="poc-now">
+                    <span>
+                      {allDone ? <>Challenge complete</>
+                        : current ? <>Next: <b>{current.leader}</b>{current.entries.length > 0 && <>, {curLeft === 0 ? 'all caught' : `${curLeft} left`}</>}</>
+                        : null}
+                    </span>
+                    <details className="poc-rules">
+                      <summary>Rules</summary>
+                      <div className="poc-rules-pop">
+                        <p>Catch, and evolve to the required stage, every Pokémon available in this version before each checkpoint. No trading in unavailable Pokémon, no exclusives from the other version, no glitches.</p>
+                        {game.forumTopicId && (
+                          <a href={`${SITE_URL}/viewtopic.php?t=${game.forumTopicId}`} target="_blank" rel="noreferrer">
+                            <MessageSquare size={11} /> Full rules on the forum
+                          </a>
+                        )}
+                      </div>
+                    </details>
+                  </div>
+                </div>
 
-                            {isOpen && (
-                              <div className="border-t border-line divide-y divide-box">
-                                {cp.entries.map(entry => (
-                                  <PocEntryRow key={entry.ach.id} entry={entry} reference={pocReference} version={version} />
-                                ))}
-                                {cp.entries.length === 0 && (
-                                  <div className="py-3 text-center text-[10px] text-ink-3">No new species required for this checkpoint.</div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </>
-                );
-              })()}
-            </div>
-          )}
+                {pocCheckpoints.map(cp => {
+                  const caught  = cp.entries.filter(e => e.ach.dateEarned);
+                  const left    = cp.entries.filter(e => !e.ach.dateEarned);
+                  const cleared = cp.markerAch ? !!cp.markerAch.dateEarned : left.length === 0;
+                  const isCur   = cp.key === currentCheckpointKey && !allDone;
+                  const open    = isOpen(cp);
+                  return (
+                    <section key={cp.key} id={`poc-${cp.key}`} className={`poc-cp${isCur ? ' cur' : ''}${cleared ? ' done' : ''}`}>
+                      <button type="button" className="dchap poc-head" aria-expanded={open}
+                        onClick={() => setPocOpen(o => ({ ...o, [cp.key]: !open }))}>
+                        {cleared
+                          ? <CheckCircle2 size={13} className="shrink-0" style={{ color: 'var(--gold)' }} />
+                          : <span className="poc-dot" />}
+                        <span className="dchap-t">{cp.leader}</span>
+                        {(() => {
+                          const sub = [pocSubtitle(cp), isCur && left.length > 0 && `${left.length} left`].filter(Boolean).join(', ');
+                          return sub && <span className="dchap-s">{sub}</span>;
+                        })()}
+                        {cp.entries.length > 0
+                          ? <span className="dchap-n">{caught.length > 0 ? <b>{caught.length}</b> : 0}/{cp.entries.length}</span>
+                          : <span className="dchap-n poc-none">nothing new</span>}
+                        <ChevronDown size={13} className="poc-chev" />
+                      </button>
+                      {open && (
+                        <div className="poc-body">
+                          {left.length > 0 && (
+                            <div className="poc-rows">
+                              {left.map(entry => <PocEntryRow key={entry.ach.id} entry={entry} reference={pocReference} version={version} />)}
+                            </div>
+                          )}
+                          {cp.entries.length === 0 && <p className="poc-note">No new Pokémon needed for this checkpoint.</p>}
+                          {cp.entries.length > 0 && left.length === 0 && !cleared && cp.markerAch && (
+                            <p className="poc-note">All caught. To clear it: {cp.markerAch.description}</p>
+                          )}
+                          <PocCaughtStrip entries={caught} />
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            );
+          })()}
           </div>
         </>
       )}
