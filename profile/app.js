@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Gamepad2, Activity, BarChart2, Award, Star, ChevronDown, ChevronUp, Trophy, Crown, Lock, Unlock, AlertTriangle, Flame, Feather, Medal, ShieldOff, CircleDashed, X, Clock, Layers, Users, Loader2, RefreshCw, RotateCcw, ArrowLeftRight, PieChart, TrendingUp, List, LayoutGrid, Search, Check, Plus, Radio, ArrowDown, Hourglass, User, BookMarked, ChevronRight } from 'lucide-react';
+import { Gamepad2, Activity, BarChart2, Award, Star, ChevronDown, ChevronUp, Trophy, Crown, Lock, Unlock, AlertTriangle, Flame, Feather, Medal, ShieldOff, CircleDashed, X, Clock, Layers, Users, Loader2, RefreshCw, RotateCcw, ArrowLeftRight, PieChart, TrendingUp, List, LayoutGrid, Search, Check, Plus, Radio, ArrowDown, Hourglass, User, BookMarked, ChevronRight, Home, SlidersHorizontal } from 'lucide-react';
 import { MEDIA_URL, SITE_URL, TILDE_TAG_COLORS } from './utils/constants.js';
 import { getMediaUrl, parseTitle, formatTimeAgo } from './utils/helpers.js';
 import { transformData } from './utils/transform.js';
@@ -13,6 +13,7 @@ import { Topbar, Footer, ErrorState, ErrorNotice } from '../assets/ui.js';
 import { useSheet, ArtBg } from '../assets/sheet.js';
 import { TabBar, useSwipeTabs, scrollToTabs } from '../assets/tabs.js';
 import { useGameView, shortAgo } from '../assets/game-view.js';
+import { PREVIEW, PvHero, PvField, PvDock, PvSkeleton, pctOf } from '../assets/preview.js';
 import { CompletionsPanel } from '../assets/completions.js';
 import { ActivitySummary, useSummaryOpen, computeStreak, yearOf, DayHead, UnlockRow, ActivitySkeleton } from '../assets/activity-ui.js';
 import { dayKey, addDays, fmtClock, fmtDayKey, TZ } from '../assets/time.js';
@@ -271,6 +272,143 @@ const DexEntry = ({ game }) => {
   );
 };
 
+// ── Preview build ─────────────────────────────────────────────────────────────
+
+// The dex as a wall: a game's tile fills with colour as far as its set is done; beaten and mastered games are big.
+// Tapping a tile shows it in the dock, tapping it again opens it. The list view keeps the cards with their names
+const PvDex = ({ games, shown, counts, filter, onFilter, search, setSearch, consoles, consoleName, setConsoleName, sort, setSort, volumes, wall, setWall, tools, setTools, pick, setPick }) => {
+  const total = dexCounts(games);
+  const sel = shown.find(g => g.id === pick) || shown[0];
+  const name = g => g.baseTitle || g.title;
+  const href = g => `../game/?id=${g.id}${compareParam}`;
+  const tile = g => {
+    const p = pctOf(g.achievementsUnlocked, g.achievementsTotal), big = g.isBeaten || g.isMastered;
+    return (
+      <button key={g.id} type="button" aria-pressed={g === sel} title={g.title} style={{ '--p': `${p}%` }}
+        aria-label={`${g.title}, ${g.isMastered ? 'mastered' : g.isBeaten ? `beaten, ${p}%` : `${p}%`}`}
+        className={`${big ? 'big' : ''} ${g.isMastered ? 'mas' : ''} ${g === sel ? 'on' : ''}`}
+        onClick={() => { if (g.id === pick) window.location.assign(href(g)); else setPick(g.id); }}>
+        <img className="un" src={g.icon} alt="" loading="lazy" />
+        {p > 0 && <img className="up" src={g.icon} alt="" loading="lazy" />}
+        {big && <span className="cap">{name(g)}<span>{g.isMastered ? 'Mastered' : `Beaten, ${p}%`}</span></span>}
+      </button>
+    );
+  };
+  const grid = gs => wall ? <div className="pv-wall">{gs.map(tile)}</div> : <div className="dgrid px-4 md:px-8">{gs.map(g => <DexEntry key={g.id} game={g} />)}</div>;
+  const narrowed = search || consoleName !== 'all';
+  return (
+    <div className="pv-full">
+      <div className="pv-dexh">
+        <b>{shown.length.toLocaleString()}</b>
+        <p>{filter === 'all' && !narrowed ? 'games played' : `of ${games.length.toLocaleString()} games`}<br />{total.beaten} beaten, <span className="text-gold">{total.mastered} mastered</span></p>
+      </div>
+      <div className="pv-tools">
+        <div className="frow" role="group" aria-label="Show">
+          {DEX_FILTERS.map(f => (
+            <button type="button" key={f.value} onClick={() => onFilter(f.value)} aria-pressed={filter === f.value}
+              className={`fchip ${filter === f.value ? 'on' : ''}`}>{f.label}<span className="n num">{counts[f.value].toLocaleString()}</span></button>
+          ))}
+        </div>
+        <div className="pv-sw">
+          <button type="button" className={tools ? 'on' : ''} aria-expanded={tools} aria-label="Search and sort" onClick={() => setTools(!tools)}><SlidersHorizontal size={15} /></button>
+        </div>
+        <div className="pv-sw" role="group" aria-label="View">
+          <button type="button" className={wall ? 'on' : ''} aria-pressed={wall} aria-label="Wall" onClick={() => setWall(true)}><LayoutGrid size={15} /></button>
+          <button type="button" className={wall ? '' : 'on'} aria-pressed={!wall} aria-label="Cards with names" onClick={() => setWall(false)}><List size={15} /></button>
+        </div>
+      </div>
+      {(tools || narrowed) && (
+        <div className="pv-more">
+          <div className="fsearch">
+            <Search size={14} />
+            <input type="text" inputMode="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search the dex or a No." aria-label="Search the dex" />
+            {search && <button type="button" onClick={() => setSearch('')} aria-label="Clear search"><X size={13} /></button>}
+          </div>
+          <div className="flex gap-2">
+            <span className="fselect-w !max-w-none flex-1">
+              <select value={consoleName} onChange={e => setConsoleName(e.target.value)} className="fselect" aria-label="Console">
+                <option value="all">All consoles</option>
+                {consoles.map(([c, n]) => <option key={c} value={c}>{c} ({n})</option>)}
+              </select>
+            </span>
+            <span className="fselect-w !max-w-none">
+              <select value={sort} onChange={e => setSort(e.target.value)} className="fselect" aria-label="Sort">
+                {DEX_SORTS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </span>
+          </div>
+        </div>
+      )}
+      {shown.length === 0 ? <div className="text-center py-12 text-ink-2 text-[14px]">No entries match.</div>
+        : volumes ? volumes.map(v => <section key={v.name}><h2 className="pv-h">{v.name}<span>{v.games.length}</span></h2>{grid(v.games)}</section>)
+        : grid(shown)}
+      {wall && sel && (
+        <PvDock href={href(sel)} img={sel.icon} title={name(sel)} text={[sel.isSubset && sel.subsetName, sel.console].filter(Boolean).join(', ')}
+          meta={sel.achievementsTotal > 0 ? `${sel.achievementsUnlocked} of ${sel.achievementsTotal}, ${pctOf(sel.achievementsUnlocked, sel.achievementsTotal)}%` : 'No achievements yet'} />
+      )}
+    </div>
+  );
+};
+
+// Home: the game being played, the locked achievement most players have, other games to go back to, the latest unlocks
+const PvHome = ({ profile, games, unlocks, unlocksLoading, unlocksError, onRetry, visitor, tabBar, onOverview }) => {
+  const recent = [...games].sort((a, b) => raDateMs(b.lastPlayedStr) - raDateMs(a.lastPlayedStr));
+  const g = games.find(x => x.id === profile.mostRecentGame?.id) || recent[0];
+  const next = !visitor && g ? g.achievements.filter(a => !a.isUnlocked).sort((a, b) => b.numAwardedCasual - a.numAwardedCasual)[0] : null;
+  const others = recent.filter(x => x !== g && x.achievementsTotal > 0 && !x.isMastered).slice(0, 6);
+  const latest = [...unlocks].sort((a, b) => raDateMs(b.date) - raDateMs(a.date));
+  const softOnly = profile.totalPoints === 0;
+  const points = softOnly ? profile.totalSoftcorePoints : profile.totalPoints;
+  return (
+    <main className="pv-split home flex-1 min-w-0">
+      <div className="pv-left tall">
+        <PvHero title={g ? (g.baseTitle || g.title) : profile.username} art={g ? [g.background, g.icon] : [profile.avatar]}
+          top={<>
+            <button type="button" className="pv-me" onClick={onOverview} aria-label={`${profile.username}, profile`}><img src={profile.avatar} alt="" />{profile.username}</button>
+            <span className="end text-gold num">{points.toLocaleString()} {softOnly ? 'softcore pts' : 'pts'}</span>
+          </>}
+          sub={g ? <><a href={`../game/?id=${g.id}${compareParam}`}>{[g.isSubset && g.subsetName, g.console].filter(Boolean).join(', ')}</a></> : 'No games played yet'} />
+        {g && <a href={`../game/?id=${g.id}${compareParam}`} aria-label={`Open ${g.title}`}>
+          {g.achievementsTotal > 0
+            ? <PvField got={g.achievementsUnlocked} total={g.achievementsTotal} line2={g.playtime !== 'Unknown' ? `${g.playtime} played` : `Played ${g.lastPlayed}`} />
+            : <div className="pv-stat">No achievements for this one yet</div>}
+        </a>}
+        {next && (
+          <a href={`../achievement/?id=${next.id}`} className="pv-next">
+            <img src={`${MEDIA_URL}/Badge/${next.badgeName}.png`} alt="" />
+            <span><span>Closest one to get</span><b>{next.title}</b>{g.totalPlayers > 1 && <span>{Math.min(100, Math.round(next.numAwardedCasual / g.totalPlayers * 100))}% of players have it</span>}</span>
+          </a>
+        )}
+      </div>
+      <div className="pv-fill min-w-0 pb-8">
+        {tabBar}
+        {others.length > 0 && <>
+          <h2 className="pv-h">{visitor ? 'Also playing' : 'Pick it back up'}</h2>
+          <div className="pv-reel">
+            {others.map(x => (
+              <a key={x.id} href={`../game/?id=${x.id}${compareParam}`} title={x.title}>
+                <img src={x.background || x.icon} alt="" loading="lazy" /><b>{x.baseTitle || x.title}</b><u style={{ width: `${x.rawProgress}%` }} />
+              </a>
+            ))}
+          </div>
+        </>}
+        {!visitor && <>
+          <h2 className="pv-h">Latest unlocks{latest.length > 0 && !unlocksLoading && !unlocksError && <span>{latest.length.toLocaleString()} in a year</span>}</h2>
+          {unlocksError && <div className="px-4 md:px-7 pb-3"><ErrorNotice title={latest.length ? 'Only some of your unlocks loaded.' : "Your unlocks didn't load."} error={unlocksError} onRetry={onRetry} /></div>}
+          {latest.length > 0
+            ? <div className="pv-board">{latest.slice(0, 60).map(a => (
+                <a key={`${a.achievementId}-${a.date}`} href={`../achievement/?id=${a.achievementId}`} title={`${a.title} · ${a.gameTitle}`} aria-label={`${a.title}, ${a.gameTitle}`}>
+                  <img src={`${MEDIA_URL}/Badge/${a.badgeName}.png`} alt="" loading="lazy" />
+                </a>
+              ))}</div>
+            : unlocksLoading ? <div className="pv-board">{Array.from({ length: 18 }, (_, i) => <div key={i} className="shimmer pv-sk-cell" />)}</div>
+            : !unlocksError && <p className="px-4 md:px-7 text-[14px] text-ink-2">Nothing unlocked in the last year.</p>}
+        </>}
+      </div>
+    </main>
+  );
+};
+
 const DEX_FILTERS = [
   { value: 'all',      label: 'All'      },
   { value: 'unbeaten', label: 'Unbeaten' },
@@ -288,7 +426,10 @@ const DEX_SORTS = [
 const DexTab = ({ games, filter, onFilter }) => {
   const [search, setSearch] = useState('');
   const [consoleName, setConsoleName] = useState('all');
-  const [sort, setSort] = useState('no');
+  const [sort, setSort] = useState(PREVIEW ? 'recent' : 'no');
+  const [pvWall, setPvWall] = useState(() => localStorage.getItem('cheevodex:pvDex') !== 'list');
+  const [pvTools, setPvTools] = useState(false);
+  const [pvPick, setPvPick] = useState(null);
   const consoles = useMemo(() => {
     const m = new Map();
     games.forEach(g => m.set(g.console, (m.get(g.console) || 0) + 1));
@@ -321,6 +462,9 @@ const DexTab = ({ games, filter, onFilter }) => {
       mastered: gs.filter(g => g.isMastered).length,
     })).sort((a, b) => b.games.length - a.games.length || a.name.localeCompare(b.name));
   }, [asIndex, shown]);
+  if (PREVIEW) return <PvDex {...{ games, shown, counts, filter, onFilter, search, setSearch, consoles, consoleName, setConsoleName, sort, setSort,
+    volumes: asIndex ? volumes : null, wall: pvWall, tools: pvTools, setTools: setPvTools, pick: pvPick, setPick: setPvPick,
+    setWall: v => { setPvWall(v); try { localStorage.setItem('cheevodex:pvDex', v ? 'wall' : 'list'); } catch {} } }} />;
   const volId = name => `dex-${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
 
   return (
@@ -1808,9 +1952,10 @@ export default function App() {
   const VALID_TABS = isVisitorMode
     ? ['dex', 'overview', 'recent', 'progress']
     : ['dex', 'overview', 'recent', 'progress', 'activity', 'backlog', 'stats'];
+  if (PREVIEW) VALID_TABS.push('home');
   const initialTab = (() => {
     const p = new URLSearchParams(window.location.search).get('tab');
-    return VALID_TABS.includes(p) ? p : 'dex';
+    return VALID_TABS.includes(p) ? p : PREVIEW ? 'home' : 'dex';
   })();
 
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -1890,6 +2035,7 @@ export default function App() {
   };
 
   const setTab = (tab) => {
+    if (tab === 'consoles') { window.location.assign('../console/'); return; }   // preview build: a tab that is a page
     setActiveTab(tab);
     scrollToTabs(tabBarRef);
     const url = new URL(window.location);
@@ -1900,7 +2046,21 @@ export default function App() {
 
   // Tabs in display order: the desktop TabBar and the phone swipe both follow it
   const tabIcon = Icon => <Icon size={15} />;
-  const profileTabs = [
+  // Preview build: the tabs split over two places in the navigation, Home and Dex (the consoles list sits under Dex)
+  const pvInDex = ['dex', 'recent', 'progress', 'backlog'].includes(activeTab);
+  const pvTabs = pvInDex ? [
+    { id: 'dex',      label: 'Yours' },
+    { id: 'recent',   label: 'Recent' },
+    { id: 'progress', label: 'Progress' },
+    ...(!isVisitorMode ? [{ id: 'backlog', label: 'Backlog' }] : []),
+    { id: 'consoles', label: 'All consoles' },
+  ] : [
+    { id: 'home',     label: 'Now' },
+    ...(!isVisitorMode ? [{ id: 'activity', label: 'Activity' }, { id: 'stats', label: 'Stats' }] : []),
+    { id: 'overview', label: 'Profile' },
+    ...(isVisitorMode ? [{ id: 'dex', label: 'Dex' }] : []),
+  ];
+  const profileTabs = PREVIEW ? pvTabs : [
     { id: 'dex',      label: 'Dex',      icon: tabIcon(BookMarked) },
     { id: 'overview', label: 'Overview', icon: tabIcon(User) },
     { id: 'recent',   label: 'Recent',   icon: tabIcon(Clock) },
@@ -1911,7 +2071,16 @@ export default function App() {
       { id: 'stats',    label: 'Stats',    icon: tabIcon(PieChart) },
     ] : []),
   ];
-  useSwipeTabs(tabContentRef, profileTabs.map(t => t.id), activeTab, setTab, !loadingProfile && !error);
+  useSwipeTabs(tabContentRef, profileTabs.map(t => t.id).filter(id => id !== 'consoles'), activeTab, setTab, !loadingProfile && !error && activeTab !== 'home');
+
+  // Preview build: the navigation's Home and Dex switch here without a reload, and light up with the tab
+  useEffect(() => {
+    if (!PREVIEW || isVisitorMode) return;
+    const onTab = e => { e.preventDefault(); setTab(e.detail); window.scrollTo(0, 0); };
+    window.addEventListener('cdx:tab', onTab);
+    window.dispatchEvent(new CustomEvent('cdx:place', { detail: pvInDex ? 'dex' : 'home' }));
+    return () => window.removeEventListener('cdx:tab', onTab);
+  }, [activeTab]);
 
   // ── Fetch profile from RA API on mount; redirect to login if not authed ──
   useEffect(() => {
@@ -1963,11 +2132,23 @@ export default function App() {
   // ── Load achievements when the Activity or Stats tab opens (and the wide Overview, for its unlock rows) ──
   useEffect(() => {
     const wideOverview = activeTab === 'overview' && window.matchMedia('(min-width: 1024px)').matches;
-    if (isVisitorMode || (activeTab !== 'activity' && activeTab !== 'stats' && !wideOverview)) return;
+    if (isVisitorMode || (activeTab !== 'activity' && activeTab !== 'stats' && activeTab !== 'home' && !wideOverview)) return;
     if (achievements === null && !achievementsLoadingMore && !achievementsError) loadAchievements();
   }, [activeTab]);
 
   const allLoadedAchievements = achievements || [];
+
+  // Preview build: Home needs the current game's set, for its playtime and the next one to get. Without it, Home
+  // simply leaves those two out
+  const homeGameId = profileData?.mostRecentGame?.gameId;
+  useEffect(() => {
+    if (!PREVIEW || isVisitorMode || activeTab !== 'home' || !homeGameId || gamesData.detailedGameProgress[homeGameId]) return;
+    const creds = getCredentials();
+    if (!creds) return;
+    fetchGameDetails(creds.username, creds.apiKey, homeGameId)
+      .then(d => { if (d) setGamesData(prev => ({ detailedGameProgress: { ...prev.detailedGameProgress, [homeGameId]: d } })); })
+      .catch(err => { if (err.message === 'AUTH_ERROR') handleAuthError(); });
+  }, [activeTab, homeGameId]);
 
   // ── Compute heatmap from loaded achievements ──────────────
   const heatmapData = useMemo(() => {
@@ -2021,6 +2202,7 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  if (loadingProfile && PREVIEW) return <div className="min-h-screen bg-page flex flex-col"><Topbar crumbs={[{ label: 'Cheevodex' }, { label: 'Profile' }]} /><PvSkeleton wall={activeTab !== 'home'} /></div>;
   if (loadingProfile) return <ProfileLoadingSkeleton />;
   if (error || !PROFILE_DATA) return (
     <div className="min-h-screen bg-page flex flex-col">
@@ -2033,6 +2215,17 @@ export default function App() {
   // The dex counter (header on phones, identity rail on desktop); tapping a cell opens the Dex on it
   const dex = dexCounts(ALL_GAMES);
   const pickDex = key => { setDexFilter(key); setTab('dex'); };
+
+  if (PREVIEW && activeTab === 'home') return (
+    <div className="min-h-screen bg-page text-ink font-sans flex flex-col [overflow-x:clip]">
+      <Topbar crumbs={[{ label: 'Cheevodex' }, { label: isVisitorMode ? targetUser : 'Home' }]} />
+      <PvHome profile={PROFILE_DATA} games={ALL_GAMES} unlocks={allLoadedAchievements} visitor={isVisitorMode}
+        unlocksLoading={(achievements === null && !achievementsError) || achievementsLoadingMore} unlocksError={achievementsError} onRetry={loadAchievements}
+        onOverview={() => { setTab('overview'); window.scrollTo(0, 0); }}
+        tabBar={<TabBar barRef={tabBarRef} className="px-1 md:px-4" tabs={profileTabs} active="home" onChange={id => { setTab(id); window.scrollTo(0, 0); }} />} />
+      <Footer label="Cheevodex · Home" raHref={`${SITE_URL}/user/${PROFILE_DATA.username}`} />
+    </div>
+  );
 
   let displayedGames = [...ALL_GAMES];
   let progressCounts = null;
@@ -2079,7 +2272,7 @@ export default function App() {
         const art = (games.find(g => g.id === recentId) || games[0])?.background;
         const softOnly = PROFILE_DATA.totalPoints === 0;
         return (
-        <header className="phead lg:hidden">
+        <header className={`phead ${PREVIEW && activeTab !== 'overview' ? 'hidden' : 'lg:hidden'}`}>
           <ArtBg urls={[art]} variant="art-header" />
           <div className="phead-in">
             <div className="phead-main">
@@ -2131,10 +2324,11 @@ export default function App() {
         );
       })()}
 
-      <main className="max-w-5xl lg:max-w-[80rem] mx-auto px-4 md:px-8 pt-1 pb-6 lg:pt-6 flex-1 w-full">
+      <main className={PREVIEW && activeTab !== 'overview' ? 'mx-auto px-4 md:px-8 pb-6 flex-1 w-full' : 'max-w-5xl lg:max-w-[80rem] mx-auto px-4 md:px-8 pt-1 pb-6 lg:pt-6 flex-1 w-full'}>
+        {PREVIEW && activeTab !== 'overview' && <h1 className="sr-only">{profileTabs.find(t => t.id === activeTab)?.label === 'Yours' ? 'Dex' : profileTabs.find(t => t.id === activeTab)?.label}</h1>}
         {/* Desktop (≥1024px): the identity rail pinned on the left, tabs and content on the right */}
-        <div className="lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8 lg:items-start">
-        {(() => {
+        <div className={PREVIEW && activeTab !== 'overview' ? '' : 'lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8 lg:items-start'}>
+        {!(PREVIEW && activeTab !== 'overview') && (() => {
           const lp = profileData?.mostRecentGame?.lastPlayed;
           const lpTs = lp ? new Date(lp.includes('T') ? lp : lp.replace(' ', 'T') + 'Z').getTime() : null;
           const dot = lpTs && (Date.now() - lpTs) < 60 * 60 * 1000 ? 'var(--online)'
@@ -2190,7 +2384,7 @@ export default function App() {
             </aside>
           );
         })()}
-        <div className="min-w-0">
+        <div className={PREVIEW ? 'pv-clip min-w-0' : 'min-w-0'}>
         
         <div className="ptabs-anchor" />
         <TabBar barRef={tabBarRef} className="-mx-4 md:-mx-8 lg:mx-0 mb-4 px-2 md:px-6 lg:px-0"

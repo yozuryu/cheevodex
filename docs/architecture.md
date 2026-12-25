@@ -23,6 +23,8 @@ cheevodex/
 ├── assets/
 │   ├── tokens.css      # Design tokens: every colour (--NAME / --c-NAME) + font stacks (decision-008)
 │   ├── tw-config.js    # Tailwind CDN config: token names as utility colours, Geist font families
+│   ├── preview.css     # Preview build only: loaded by tw-config.js while its switch is on
+│   ├── preview.js      # Preview build: PREVIEW flag + shared pieces (ES module, no JSX)
 │   ├── ui.css          # Shared component CSS: headings, sheet, tabs, tiles, page header, brand
 │   ├── motion.css      # Cross-page view transitions + .anim-* helpers (from Savepoint)
 │   ├── sheet.js        # useSheet / useArtSrc / ArtBg — bottom sheet below md, dialog from md
@@ -163,6 +165,18 @@ rawData = {
 ```
 
 Do not bypass `transformData`. All derived fields (progress %, mastery status, subset parsing) live in `transform.js`.
+
+### Preview build
+
+The bold redesign, behind the menu's **Preview build** switch (`localStorage` `cheevodex:preview` = `on`; off by default). `tw-config.js` reads it in the head, before anything paints: on, it puts `pv` on `<html>` and loads `preview.css` and Geist 800. Off, nothing more is loaded and every page renders as before.
+
+- `assets/preview.js` exports `PREVIEW` (is it on), `pctOf` and the shared pieces: `PvHero` (the game's own screen), `PvField` (the progress block; its text is drawn twice and clipped, and under 38% the numeral starts past the filled part), `PvDock` (what's picked on a board, a link to it), `PvSkeleton`.
+- Page layouts stay in each page's `app.js` (decision-003), chosen with `PREVIEW`: `PvHome` + `PvDex` (profile), `PvGameHeader` + `PvBoard` (game), `PvBadge` + `PvRank` (achievement), `pvHeader` + `.pv-cons` tiles (console). Social and the remaining tabs keep their markup and are restyled by `preview.css`.
+- `preview.css` is parsed before `ui.css`, so a rule that overrides a shared class needs the `.pv` prefix, and root variables are set on `html.pv`. Colours come from tokens like everywhere else.
+- Navigation (`mobile-nav.js`): Home, Dex, Search, Social, Menu; from md a left rail, with the top bar hidden (only its debug button shows, at the foot of the rail). There the menu is a full-height panel beside the rail; Menu, Escape, the dimmed page or picking a place closes it. Home and Dex are both `/profile/` (`?tab=home`, the default there, and `?tab=dex`). On your own profile they switch in place: the nav fires a cancelable `cdx:tab`, the page answers with `preventDefault()` and reports the lit place with `cdx:place`.
+- State: a game's `?view=list` (the board is the default; `?show`, `?type`, `?sort` and `?compare` open the list) and `?pick=<achievement id>`; `cheevodex:pvDex` = `wall` / `list`.
+
+When it becomes the app: drop the old branches, merge `preview.css` into `ui.css`, and remove the switch.
 
 ## Data Flow
 

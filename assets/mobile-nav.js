@@ -80,6 +80,20 @@
     },
   ];
 
+  // The preview build's places: Home and Dex are both the profile page (Consoles sits under Dex), all five level
+  const PV = document.documentElement.classList.contains('pv');
+  if (PV) {
+    const q = new URLSearchParams(location.search), own = isProfile && !q.get('u');
+    const inDex = ['dex', 'recent', 'progress', 'backlog'].includes(q.get('tab'));
+    const by = id => tabs.find(t => t.id === id);
+    const places = [
+      { id: 'home', label: 'Home', href: BASE + '/profile/', active: own && !inDex, icon: ICON20('<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>') },
+      { id: 'dex', label: 'Dex', href: BASE + '/profile/?tab=dex', active: (own && inDex) || /\/(game|achievement|console)\//.test(path), icon: ICON20('<path d="M4 3h7v7H4zM13 3h7v7h-7zM4 12h7v9H4zM13 12h7v9h-7z"/>') },
+      { ...by('search'), fab: false }, by('social'), by('menu'),
+    ];
+    tabs.splice(0, tabs.length, ...places);
+  }
+
   // ── CSS ────────────────────────────────────────────────────────────────────
   const style = document.createElement('style');
   style.textContent = `
@@ -266,6 +280,22 @@
 
   document.body.appendChild(nav);
 
+  // Preview build: on your own profile, Home and Dex switch in place when the page is ready to ('cdx:tab', answered with
+  // preventDefault); the page says which one is showing with 'cdx:place'
+  if (PV) {
+    nav.addEventListener('click', e => {
+      if (menuPop && !e.target.closest('[data-id="menu"]')) closeMenu();   // the rail stays usable beside the open menu
+      const a = e.target.closest('[data-id="home"], [data-id="dex"]');
+      if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (!window.dispatchEvent(new CustomEvent('cdx:tab', { detail: a.dataset.id, cancelable: true }))) e.preventDefault();
+    });
+    window.addEventListener('cdx:place', e => ['home', 'dex'].forEach(id => {
+      const a = nav.querySelector(`[data-id="${id}"]`), on = e.detail === id;
+      a.classList.toggle('mnav-active', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    }));
+  }
+
   // ── Menu ───────────────────────────────────────────────────────────────────
   // One menu for every screen: the bottom bar's Menu opens it as a sheet (drag it down, tap outside, or press
   // Back to close it); the desktop top bar's ☰ (assets/ui.js) sends 'cdx:menu' with its button, and it opens as a
@@ -281,6 +311,7 @@
 
   const svg = inner => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
   const ICON_INSTALL = svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>');
+  const ICON_PREVIEW = svg('<path d="M9 3h6"/><path d="M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>');
   const ICON_CHEV = svg('<polyline points="9 18 15 12 9 6"/>');
   const ICON_EXT = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><polyline points="7 7 17 7 17 17"/></svg>`;
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -332,11 +363,12 @@
         <div class="mm-sec"><div class="mm-label">Cheevodex</div><div class="mm-card">
           ${row({ tag: 'a', href: BASE + '/changelog/', icon: ICON_LOG, color: 'var(--aqua)', title: 'Changelog', sub: 'What changed in each edition', attrs: onChangelog ? 'aria-current="page"' : '' })}
           ${installEvt ? row({ icon: ICON_INSTALL, color: 'var(--accent)', title: 'Install the app', sub: 'Opens on its own, like any app', attrs: 'data-act="install"' }) : ''}
+          ${row({ icon: ICON_PREVIEW, color: PV ? 'var(--gold)' : 'var(--ink-2)', title: 'Preview build', sub: 'Try the new design early. Switch it off to go back', end: '<span class="mm-sw"></span>', attrs: `data-act="preview" role="switch" aria-checked="${PV}"` })}
         </div></div>
         <div class="mm-sec"><div class="mm-label">This device</div><div class="mm-card">
           ${row({ icon: ICON_REFRESH, color: 'var(--accent)', title: 'Refresh my data', sub: 'Profile, friends and backlog load again. The game catalog stays', end: '', attrs: 'data-act="refresh"' })}
           ${row({ icon: ICON_PURGE, color: 'var(--ink-2)', title: 'Get the latest app', sub: 'Clears the app files and reloads. Your data stays', end: '', attrs: 'data-act="purge"' })}
-          ${row({ icon: ICON_DEBUG, color: dbg ? 'var(--gold)' : 'var(--ink-3)', title: 'Debug mode', sub: 'A log of API calls in the top bar', end: '<span class="mm-sw"></span>', attrs: `data-act="debug" role="switch" aria-checked="${dbg}"` })}
+          ${row({ icon: ICON_DEBUG, color: dbg ? 'var(--gold)' : 'var(--ink-3)', title: 'Debug mode', sub: PV ? 'A log of API calls, opened from the rail on a computer' : 'A log of API calls in the top bar', end: '<span class="mm-sw"></span>', attrs: `data-act="debug" role="switch" aria-checked="${dbg}"` })}
         </div></div>
         ${user ? `<button type="button" class="mm-out" data-act="logout">${ICON_LOGOUT}Log out</button>` : ''}
         <div class="mm-foot">Cheevodex · Unofficial. Not affiliated with RetroAchievements.</div>
@@ -348,6 +380,8 @@
     const bd = menuEl, sheet = bd.querySelector('.msheet');
     menuEl = null;
     if (!onChangelog) menuNavBtn.classList.remove('mnav-active');
+    menuNavBtn.classList.remove('mnav-open');
+    if (PV && menuPop && sheet.contains(document.activeElement)) menuNavBtn.focus();
     document.documentElement.style.overflow = '';
     document.removeEventListener('keydown', onMenuKey);
     if (!menuPop) {
@@ -425,6 +459,13 @@
         b.querySelector('.mm-ic').style.color = on ? 'var(--gold)' : 'var(--ink-3)';
         return;
       }
+      if (act === 'preview') {
+        if (PV) localStorage.removeItem('cheevodex:preview'); else localStorage.setItem('cheevodex:preview', 'on');
+        b.setAttribute('aria-checked', String(!PV));
+        b.classList.add('busy');
+        location.reload();
+        return;
+      }
       if (act === 'install' && installEvt) { const ev = installEvt; installEvt = null; closeMenu(); ev.prompt(); return; }
       b.classList.add('busy');
       if (act === 'refresh') refreshData();
@@ -434,6 +475,7 @@
     bd.appendChild(sheet);
     document.body.appendChild(bd);
     menuEl = bd;
+    if (PV && menuPop) { menuNavBtn.classList.add('mnav-open'); sheet.tabIndex = -1; sheet.focus({ preventScroll: true }); }
     if (!menuPop) {
       menuNavBtn.classList.add('mnav-active');
       document.documentElement.style.overflow = 'hidden';
@@ -444,6 +486,6 @@
   }
   window.addEventListener('popstate', () => { if (menuEl && !menuPop) closeMenu(true); });
   window.addEventListener('cdx:menu', e => openMenu(e.detail?.anchor || null));
-  menuNavBtn.addEventListener('click', () => openMenu(null));
+  menuNavBtn.addEventListener('click', () => openMenu(PV ? menuNavBtn.getBoundingClientRect() : null));   // from md the preview's rail opens it as a panel beside itself
   nav.querySelector('[data-id="search"]').addEventListener('click', () => window.dispatchEvent(new Event('cdx:palette')));
 })();

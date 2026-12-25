@@ -10,6 +10,7 @@ Those actions now live in `assets/mobile-nav.js`, in the one menu every screen u
 |---|---|
 | Refresh my data | Clears `sessionStorage`, all `ra_*` localStorage keys, and the ephemeral IDB stores (`progress`, `friend_activity`, `backlog`, `friend_list`, `meta`) — keeps the `consoles`/`games` catalog |
 | Get the latest app | Deletes every service-worker cache and reloads; leaves all IDB data intact |
+| Preview build | Sets / removes `cheevodex:preview` (`on`) in localStorage and reloads into, or out of, the bold redesign (`docs/architecture.md`, Preview build). Off by default; Refresh my data keeps it |
 | Debug mode | Toggles `raDebugMode` in localStorage and fires a `raDebugModeChange` event |
 | Log out | Removes `raCredentials` and redirects to `/` |
 

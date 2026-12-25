@@ -49,6 +49,8 @@ tailwind.config = {
     'rare': 'rgb(var(--c-rare) / <alpha-value>)',
     'very-rare': 'rgb(var(--c-very-rare) / <alpha-value>)',
     'ultra-rare': 'rgb(var(--c-ultra-rare) / <alpha-value>)',
+    'field': 'rgb(var(--c-field) / <alpha-value>)',
+    'unlit': 'rgb(var(--c-unlit) / <alpha-value>)',
     'install': 'rgb(var(--c-install) / <alpha-value>)',
     'install-hi': 'rgb(var(--c-install-hi) / <alpha-value>)',
     'install-press': 'rgb(var(--c-install-press) / <alpha-value>)',
@@ -61,3 +63,14 @@ tailwind.config = {
     },
   },
 };
+
+// The preview build (assets/preview.js): the menu's switch, read here because this runs in every page's head, before
+// anything paints. Off, nothing more is loaded
+try {
+  if (localStorage.getItem('cheevodex:preview') === 'on') {
+    document.documentElement.classList.add('pv');
+    const base = document.currentScript.src.replace(/tw-config\.js.*$/, '');
+    [base + 'preview.css', 'https://fonts.googleapis.com/css2?family=Geist:wght@800&display=swap'].forEach(href =>
+      document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'stylesheet', href })));
+  }
+} catch {}

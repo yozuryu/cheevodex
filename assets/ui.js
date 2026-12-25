@@ -159,6 +159,7 @@ function DebugModal({ onClose }) {
   return React.createElement(
     'div',
     {
+      className: 'dbg-modal',
       onClick: e => { if (e.target === e.currentTarget) onClose(); },
       style: { position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', background: 'rgba(0,0,0,0.75)' },
     },
@@ -209,6 +210,7 @@ function DebugFab() {
       'button',
       {
         type: 'button',
+        className: 'dbg-btn',
         title: 'API Debug Log',
         onClick: () => setOpen(o => !o),
         style: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 24, height: 24, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--gold)' },

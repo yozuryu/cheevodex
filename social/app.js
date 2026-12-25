@@ -15,6 +15,7 @@ import { TabBar, useSwipeTabs, scrollToTabs } from '../assets/tabs.js';
 import { useSheet } from '../assets/sheet.js';
 import { DayHead, UnlockRow, FriendsSkeleton } from '../assets/activity-ui.js';
 import { fmtClock } from '../assets/time.js';
+import { PREVIEW } from '../assets/preview.js';
 
 // ── Social: your friends' unlocks and the people you follow / who follow you ──────────────────────
 // Its own page (was the profile's Social tab and the Activity tab's Friends view). One header (title, counts,
@@ -142,18 +143,23 @@ const FriendRun = ({ run, user, unlockRow, runTitle }) => {
   const [open, setOpen] = useState(false);
   const achs = run.achievements;
   const mode = runMode(achs);
+  const pvShown = achs.length === 6 ? 5 : 11;   // preview build: a phone's row of six, its last cell the +N
   return (
     <div className={`frun ${mode} ${open ? 'open' : ''}`}>
       <RunStrip href={`../game/?id=${run.gameId}&compare=${user}`} gameId={run.gameId} gameTitle={run.gameTitle} icon={getMediaUrl(run.gameIcon)}
         consoleName={run.consoleName} achs={achs} mode={mode} runTitle={runTitle} />
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="frun-b"
         aria-label={open ? 'Hide the unlocks' : `Show the ${achs.length} unlocks`}>
-        {achs.slice(0, 10).map((a, i) => (
+        {achs.slice(0, PREVIEW ? pvShown : 10).map((a, i) => (
           <img key={`${a.achievementId}-${i}`} src={`${MEDIA_URL}/Badge/${a.badgeName}.png`} alt="" title={a.title} loading="lazy" className={a.hardcoreMode ? 'hc' : ''} />
         ))}
-        {achs.length > 7 && <span className="frun-more sm:hidden">+{achs.length - 7}</span>}
-        {achs.length > 10 && <span className="frun-more hidden sm:inline">+{achs.length - 10}</span>}
-        <ChevronDown size={13} className="frun-c" />
+        {PREVIEW ? (
+          <span className="frun-end">{achs.length > pvShown && `+${achs.length - pvShown}`}<ChevronDown size={18} className="frun-c" /></span>
+        ) : (<>
+          {achs.length > 7 && <span className="frun-more sm:hidden">+{achs.length - 7}</span>}
+          {achs.length > 10 && <span className="frun-more hidden sm:inline">+{achs.length - 10}</span>}
+          <ChevronDown size={13} className="frun-c" />
+        </>)}
       </button>
       {open && <div className="frun-rows anim-fade">{achs.map(unlockRow)}</div>}
     </div>
@@ -353,12 +359,12 @@ const SocialUserRow = ({ user, isMutual, onCompare, cachedProfile }) => {
   const isSoftcore = cachedProfile ? cachedProfile.totalPoints === 0 : false;
   const displayPoints = isSoftcore ? (cachedProfile.totalSoftcorePoints ?? user.pointsSoftcore ?? 0) : user.points;
   return (
-  <div className="flex items-center gap-2.5 px-2.5 py-2 bg-box hover:bg-box-hi rounded-[2px] transition-colors">
+  <div className="srow flex items-center gap-2.5 px-2.5 py-2 bg-box hover:bg-box-hi rounded-[2px] transition-colors">
     <div className="relative shrink-0">
       <img
         src={userPic ? getMediaUrl(userPic) : `${MEDIA_URL}/UserPic/${user.user}.png`}
         alt={user.user}
-        className="w-7 h-7 rounded-full border border-well object-cover bg-bar"
+        className="srow-av w-7 h-7 rounded-full border border-well object-cover bg-bar"
         onError={e => { e.currentTarget.style.visibility = 'hidden'; }}
       />
       {isRecentlyActive && (
@@ -368,7 +374,7 @@ const SocialUserRow = ({ user, isMutual, onCompare, cachedProfile }) => {
     <div className="flex flex-col min-w-0 flex-1">
       <div className="flex items-center gap-1 min-w-0">
         <a href={`../profile/?u=${user.user}`}
-          className="text-[11px] font-medium text-gold hover:text-gold-hi transition-colors truncate">
+          className="srow-n text-[11px] font-medium text-gold hover:text-gold-hi transition-colors truncate">
           {user.user}
         </a>
         {isMutual && (
@@ -874,7 +880,7 @@ function SocialApp() {
   ];
   // The page header, the same on both sizes: what this page is, its counts, and the sync state of what's showing
   // (phone: the open tab's; desktop: the activity's, the people rail has its own)
-  const header = (
+  const header = PREVIEW ? <h1 className="sr-only">Social</h1> : (
     <header className="cn-title soc-head">
       <span className="cn-icon" style={{ width: 44, height: 44 }}><Users size={20} color="var(--accent)" /></span>
       <div className="min-w-0 flex-1">
@@ -891,7 +897,7 @@ function SocialApp() {
       <Topbar crumbs={[{ label: 'Cheevodex', href: '../profile/' }, { label: 'Social' }]} />
       <main className="soc flex-1 max-w-6xl mx-auto w-full px-4 md:px-8 pt-8 pb-16 md:pt-5 md:pb-8">
         {wide ? (<>
-          <div className="mb-5">{header}</div>
+          <div className={PREVIEW ? 'mb-4' : 'mb-5'}>{header}</div>
           <div className="grid grid-cols-[minmax(0,1fr)_400px] gap-8 items-start">
             <section className="min-w-0">
               <Heading title="Activity" icon={<Activity size={15} className="text-accent shrink-0" />}>{feedSync}</Heading>
@@ -906,7 +912,7 @@ function SocialApp() {
           <>
             {header}
             <div className="ptabs-anchor" />
-            <TabBar barRef={tabBarRef} className="-mx-4 mt-3 mb-3 px-2" tabs={tabs} active={view} onChange={pickTab} />
+            <TabBar barRef={tabBarRef} className={`-mx-4 ${PREVIEW ? '' : 'mt-3'} mb-3 px-2`} tabs={tabs} active={view} onChange={pickTab} />
             <div className="soc-sync">{view === 'activity' ? feedSync : peopleSync}</div>
             <div ref={swipeRef}>
               <div key={view} className={swiped ? '' : 'anim-fade'}>

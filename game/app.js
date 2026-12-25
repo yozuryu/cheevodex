@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Trophy, Crown, Medal, Lock, ExternalLink, AlertTriangle, Flame, Feather, Gamepad2, Tag, Code, Calendar, BookOpen, MessageSquare, Loader, X, ChevronDown, CheckCircle2, Compass, Info, ListOrdered, Hash, Users } from 'lucide-react';
+import { Trophy, Crown, Medal, Lock, ExternalLink, AlertTriangle, Flame, Feather, Gamepad2, Tag, Code, Calendar, BookOpen, MessageSquare, Loader, X, ChevronDown, CheckCircle2, Compass, Info, ListOrdered, Hash, Users, LayoutGrid, List } from 'lucide-react';
 import { MEDIA_URL, SITE_URL, TILDE_TAG_COLORS } from '../profile/utils/constants.js';
 import { getMediaUrl, parseTitle, formatDate, formatTimeAgo } from '../profile/utils/helpers.js';
 
@@ -10,6 +10,7 @@ import { getCredentials, clearCredentials, getGameInfoAndUserProgress, getGameHa
 import { Topbar, Footer, ErrorState, BackLink } from '../assets/ui.js';
 import { TabBar, useSwipeTabs } from '../assets/tabs.js';
 import { ArtBg } from '../assets/sheet.js';
+import { PREVIEW, PvHero, PvField, PvDock, PvSkeleton } from '../assets/preview.js';
 import { POC_GAMES, findPocSubset, buildPocCheckpoints, checkPocTargets } from './utils/poc.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -287,6 +288,66 @@ function PocCheckpointBody({ cp, reference, version }) {
   );
 }
 
+// ── Preview build ─────────────────────────────────────────────────────────────
+
+function PvGameHeader({ game, parentGame, parsed, title, award, inDev, got, total, playtime }) {
+  const real = img => img && !img.includes('000002') ? getMediaUrl(img) : null;
+  const year = (game.released || '').match(/\d{4}/)?.[0];
+  return (
+    <header className="pv-left">
+      <PvHero title={title}
+        art={[game.imageIngame, game.imageTitle, parentGame?.imageIngame, parentGame?.imageTitle, game.imageIcon].map(real)}
+        top={<>
+          <BackLink href={game.consoleId ? `../console/?id=${game.consoleId}` : '../profile/'} />
+          <a href={`${SITE_URL}/game/${game.id}`} target="_blank" rel="noreferrer" className="end" aria-label="View on RetroAchievements">RA<ExternalLink size={13} /></a>
+        </>}
+        sub={<>
+          {parsed?.isSubset && parsed.subsetName && <a href={game.parentGameId ? `?id=${game.parentGameId}` : undefined}>Subset of <b>{parentGame?.title ? parseTitle(parentGame.title).baseTitle : parsed.baseTitle}</b></a>}
+          <a href={`../console/?id=${game.consoleId}`}>{game.consoleName}{year ? `, ${year}` : ''}</a>
+          {award && <span className="gh-tag" style={{ '--c': award.color }}><award.Icon size={10} />{award.label}</span>}
+          {inDev && <span className="gh-tag" style={{ '--c': 'var(--gold)' }}>In dev</span>}
+          {parsed?.tags?.map(t => <span key={t} className="gh-tag" style={{ '--c': 'var(--ink-2)' }}>{t}</span>)}
+        </>} />
+      {total > 0 && <PvField got={got} total={total} line2={playtime ? `${playtime} played` : `${game.numDistinctPlayersCasual.toLocaleString()} players`} />}
+    </header>
+  );
+}
+
+// The whole set as badges: the story first, in set order, then the rest. Tapping one shows it in the dock; tapping it
+// again (or the dock) opens it. Until one is picked, the dock holds the locked one most players have
+function PvBoard({ achs, players, pick, onPick }) {
+  const order = [...achs].sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id);
+  const isStory = a => a.type === 'progression' || a.type === 'win_condition';
+  const story = order.filter(isStory), rest = order.filter(a => !isStory(a));
+  const easiest = order.filter(a => !a.dateEarned).sort((a, b) => b.numAwarded - a.numAwarded)[0];
+  const sel = order.find(a => String(a.id) === String(pick)) || easiest || order[0];
+  const badge = a => `${MEDIA_URL}/Badge/${a.badgeName || '00001'}.png`;
+  const href = a => `../achievement/?id=${a.id}`;
+  const part = (title, list) => list.length > 0 && (
+    <section key={title}>
+      <h2 className="pv-h">{title}<span>{list.filter(a => a.dateEarned).length} of {list.length}</span></h2>
+      <div className="pv-board">
+        {list.map(a => (
+          <button key={a.id} type="button" aria-pressed={a === sel} title={a.title}
+            aria-label={`${a.title}, ${a.dateEarned ? 'unlocked' : 'locked'}${a.type === 'missable' ? ', missable' : ''}`}
+            className={`${a.dateEarned ? '' : 'lk'} ${a.type === 'missable' ? 'ms' : ''} ${a === sel ? 'on' : ''}`}
+            onClick={() => { if (a === sel && pick) window.location.assign(href(a)); else onPick(String(a.id)); }}>
+            <img src={badge(a)} alt="" loading="lazy" />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+  const share = players > 0 ? `${Math.min(100, Math.round(sel.numAwarded / players * 100))}% of players have it` : null;
+  return (
+    <div>
+      {story.length > 0 && rest.length > 0 ? [part('Story', story), part('Everything else', rest)] : part(story.length ? 'Story' : 'The set', order)}
+      <PvDock href={href(sel)} img={badge(sel)} dim={!sel.dateEarned} title={sel.title} text={sel.description}
+        meta={[`${sel.points} ${sel.points === 1 ? 'point' : 'points'}`, sel.dateEarned ? `unlocked ${formatDate(sel.dateEarned)}` : share].filter(Boolean).join(', ')} />
+    </div>
+  );
+}
+
 // ── Main app ──────────────────────────────────────────────────────────────────
 
 function GameApp() {
@@ -299,7 +360,8 @@ function GameApp() {
   const [error, setError]       = useState(null);
   const [tab, setTab]           = useState(() => {
     const t = params.get('tab');
-    return ['achievements', 'details', 'leaderboards', 'community', 'hashes', 'poc'].includes(t) ? t : 'achievements';
+    if (['achievements', 'details', 'leaderboards', 'community', 'hashes', 'poc'].includes(t)) return t;
+    return PREVIEW && findPocSubset(gameId) ? 'poc' : 'achievements';   // the preview opens a Professor Oak set on its checkpoints
   });
   // The list's view lives in the URL (?show= &type= &sort=), so Back from an achievement returns to the same list
   const fromUrl = (key, allowed) => allowed.includes(params.get(key)) ? params.get(key) : allowed[0];
@@ -315,6 +377,11 @@ function GameApp() {
   const setFilter     = inUrl('show', 'all', setFilterState);
   const setTypeFilter = inUrl('type', 'all', setTypeFilterState);
   const setSort       = inUrl('sort', 'order', setSortState);
+  // Preview build: the set as a board of badges, or the full list. A link that filters, sorts or compares opens the list
+  const [pvView, setPvViewState] = useState(() => ['show', 'type', 'sort', 'compare'].some(k => params.get(k)) ? 'list' : fromUrl('view', ['board', 'list']));
+  const [pvPick, setPvPickState] = useState(() => params.get('pick'));
+  const setPvView = inUrl('view', 'board', setPvViewState);
+  const setPvPick = inUrl('pick', null, setPvPickState);
   const [tabErrors, setTabErrors] = useState({});           // tab id → the error its request ended with
   const failTab  = (id, err) => setTabErrors(prev => ({ ...prev, [id]: err }));
   const retryTab = id => setTabErrors(prev => ({ ...prev, [id]: undefined }));
@@ -616,6 +683,8 @@ function GameApp() {
   const award           = game?.highestAwardKind ? AWARD_CONFIG[game.highestAwardKind] : null;
   const playtime        = game ? fmtPlaytime(game.userTotalPlaytime) : null;
 
+  const pvBoard         = PREVIEW && pvView === 'board' && achList.length > 0;
+
   const crumbs = [
     { label: 'Cheevodex', href: '../profile/' },
     ...(game?.consoleId
@@ -628,7 +697,8 @@ function GameApp() {
     <div className="min-h-screen bg-page flex flex-col [overflow-x:clip]">
       <Topbar crumbs={crumbs} />
 
-      {loading && (
+      {loading && PREVIEW && <PvSkeleton />}
+      {loading && !PREVIEW && (
         <div className="flex-1 px-4 md:px-8 pt-6 max-w-4xl mx-auto w-full">
           <div className="shimmer h-40 rounded-[3px] mb-4" />
           <div className="flex gap-3 mb-4">
@@ -649,9 +719,11 @@ function GameApp() {
       {error && <ErrorState title={error.title} error={error.error} text={error.text} onRetry={error.noRetry ? null : undefined} href="../console/" hrefLabel="Browse consoles" />}
 
       {game && !loading && (
-        <main className="flex-1 flex flex-col min-w-0">
+        <main className={`flex-1 flex flex-col min-w-0 ${PREVIEW ? 'pv-split' : ''}`}>
+          {PREVIEW && <PvGameHeader game={game} parentGame={parentGame} parsed={parsed} title={shownTitle} award={award} inDev={activeClaims.length > 0}
+            got={unlockedCount} total={achList.length} playtime={playtime} />}
           {/* ── Header: the entry's number, name and console, then progress as one line ── */}
-          <header className="phead ghead">
+          {!PREVIEW && <header className="phead ghead">
             {/* Background: the game's art blurred (doc-012); plain charcoal if none loads */}
             {(() => {
               const isFallback = img => !img || img.includes('000002');
@@ -755,7 +827,7 @@ function GameApp() {
                 </div>
               );
             })()}
-          </header>
+          </header>}
 
           {/* ── Claims banner ── */}
           {activeClaims.length > 0 && (
@@ -788,7 +860,7 @@ function GameApp() {
           </div>
 
           {/* ── Tab bar (assets/tabs.js) ── */}
-          <TabBar barRef={tabBarRef} className="gtabs px-2 md:px-[max(1.375rem,calc((100%_-_56rem)/2_+_1.375rem))]" active={tab} onChange={switchTab} tabs={[
+          <TabBar barRef={tabBarRef} className={`gtabs ${PREVIEW ? 'px-1 md:px-4' : 'px-2 md:px-[max(1.375rem,calc((100%_-_56rem)/2_+_1.375rem))]'}`} active={tab} onChange={switchTab} tabs={[
             { id: 'achievements', label: 'Achievements', count: achList.length, icon: <Trophy size={15} /> },
             { id: 'details',      label: 'Info',         icon: <Info size={15} /> },
             { id: 'leaderboards', label: 'Leaderboards', icon: <ListOrdered size={15} /> },
@@ -797,10 +869,20 @@ function GameApp() {
             ...(pocSubset ? [{ id: 'poc', label: 'Professor Oak', icon: <Compass size={15} /> }] : []),
           ]} />
 
-          <div ref={tabContentRef} className="flex-1 flex flex-col">
+          <div ref={tabContentRef} className="pv-fill flex-1 flex flex-col min-w-0">
           {/* ── Achievements tab ── */}
+          {tab === 'achievements' && PREVIEW && achList.length > 0 && (
+            <div className="pv-bar">
+              <div className="pv-sw" role="group" aria-label="View">
+                <button type="button" className={pvView === 'board' ? 'on' : ''} aria-pressed={pvView === 'board'} onClick={() => setPvView('board')}><LayoutGrid size={14} />Board</button>
+                <button type="button" className={pvView === 'list' ? 'on' : ''} aria-pressed={pvView === 'list'} onClick={() => setPvView('list')}><List size={14} />List</button>
+              </div>
+            </div>
+          )}
+          {tab === 'achievements' && pvBoard && <PvBoard achs={achList} players={game.numDistinctPlayersCasual} pick={pvPick} onPick={setPvPick} />}
           {tab === 'achievements' && (
-            <div className="flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-4">
+            <div className={pvBoard ? 'w-full px-4 md:px-7' : 'flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-4'}>
+              {!pvBoard && <>
               {/* ── Difficulty curve ── */}
               {difficulty && (
                 <div className="mb-3 bg-box border border-line rounded-[3px] p-2.5">
@@ -992,6 +1074,7 @@ function GameApp() {
                   ];
                 })()}
               </div>
+              </>}
 
               {/* See also: related dex entries (the parent game of a subset, the other Professor Oak subsets) */}
               {(() => {

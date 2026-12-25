@@ -9,6 +9,8 @@ import {
 } from '../profile/utils/ra-api.js';
 import { words, withIni, makeSearcher } from '../assets/match.js';
 import { Topbar, Footer, ErrorState } from '../assets/ui.js';
+import { TabBar } from '../assets/tabs.js';
+import { PREVIEW, PvField } from '../assets/preview.js';
 
 // ── Consoles: every console and its games, and one search over all of them ──────────────────────────────
 // The catalog is what this device has saved (IDB `games` / `consoles`); a console's list loads on demand,
@@ -83,7 +85,7 @@ const ConsoleIcon = ({ c, size = 24, box = 32 }) => {
 // A console's load state as one short line: count, loading (games so far: a console's total isn't known
 // until its last page, so no bar), waiting its turn, failed, or not saved
 function StateLine({ st }) {
-  if (st.kind === 'loaded') return <span className="cn-st"><b className="num">{n0(st.count)}</b> games</span>;
+  if (st.kind === 'loaded') return <span className="cn-st"><b className="num">{n0(st.count)}</b> {st.count === 1 ? 'game' : 'games'}</span>;
   if (st.kind === 'loading') return <span className="cn-st on">{st.n ? <><b className="num">{n0(st.n)}</b> so far</> : 'Loading'}</span>;
   if (st.kind === 'queued') return <span className="cn-st">Waiting its turn</span>;
   if (st.kind === 'failed') return <span className="cn-st"><span className="text-danger">Didn't load</span></span>;
@@ -356,6 +358,12 @@ function ConsolesApp() {
     return { total: withAch.length, played, mastered };
   }, [consoleId, catalog, completion]);
 
+  // Preview build: how many of each saved console's games you've played
+  const playedBy = useMemo(() => {
+    if (!PREVIEW || !catalog || !completion) return {};
+    return Object.fromEntries(Object.entries(catalog).map(([id, games]) => [id, games.filter(g => completion[g.id]?.numAwarded > 0).length]));
+  }, [catalog, completion]);
+
   // The rail keeps the open console in view
   useEffect(() => { document.querySelector('.cn-rail .cn-rrow.on')?.scrollIntoView({ block: 'nearest' }); }, [consoleId, consoles]);
 
@@ -432,15 +440,17 @@ function ConsolesApp() {
       {grouped.map(gr => (
         <section key={gr.name}>
           <div className="cn-glabel"><span>{gr.name}</span><b className="num">{gr.consoles.length}</b></div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+          <div className={PREVIEW ? 'pv-cons' : 'grid grid-cols-2 md:grid-cols-3 gap-2'}>
             {gr.consoles.map(c => {
               const st = stateOf(c.id);
               return (
                 <a key={c.id} href={`?id=${c.id}`} onClick={e => { e.preventDefault(); openConsole(c.id); }} className={`cn-card ${st.kind}`}>
-                  <ConsoleIcon c={c} />
+                  <ConsoleIcon c={c} {...(PREVIEW ? { size: 48, box: 48 } : {})} />
                   <span className="cn-cmain">
                     <span className="cn-cname">{c.name.replace(/\//g, '/\u200b')}</span>
-                    <StateLine st={st} />
+                    {st.kind === 'loaded' && playedBy[c.id] > 0
+                      ? <span className="cn-st"><b className="num">{n0(playedBy[c.id])}</b> of {n0(st.count)} played</span>
+                      : <StateLine st={st} />}
                   </span>
                   <CardAction st={st} name={c.name} onLoad={() => enqueue([c.id], { force: st.kind === 'failed' })} />
                 </a>
@@ -556,14 +566,40 @@ function ConsolesApp() {
     </header>
   );
 
+  // Preview build: the same two headers as one big count (all consoles) or the progress block (a console)
+  const pvHeader = PREVIEW && (current ? (
+    <header className="cn-head">
+      {pick}
+      <div className="cn-title">
+        <ConsoleIcon c={current} size={48} box={48} />
+        <div className="min-w-0 flex-1"><h1>{current.name}</h1><StateLine st={curState} /></div>
+        <div className="shrink-0">{action}</div>
+      </div>
+      {coverage && <div className="pv-bleed"><PvField got={coverage.played} total={coverage.total} line2={`sets played, ${n0(coverage.mastered)} mastered`} /></div>}
+    </header>
+  ) : (
+    <header className="cn-head">
+      <h1 className="sr-only">Consoles</h1>
+      {searching && pick}
+      <div className="pv-dexh !px-0 !pb-0">
+        <b>{savedConsoles}</b>
+        <p>{consoles ? `of ${consoles.length} consoles saved` : 'consoles saved'}<br /><span className="text-ink-2">{n0(allGames.length)} games to search</span></p>
+      </div>
+      {!busy && notAllSaved && <button type="button" className="cn-load self-start" onClick={() => loadAll(false)}><Download size={16} />{savedConsoles === 0 ? 'Load every console' : `Load the other ${consoles.length - savedConsoles}`}</button>}
+      {!busy && consoles && catalog && !notAllSaved && <div>{action}</div>}
+    </header>
+  ));
+
   return (
     <div className="min-h-screen bg-page flex flex-col">
       <Topbar crumbs={[{ label: 'Cheevodex', href: '../profile/' }, current ? { label: 'Consoles', href: '?' } : { label: 'Consoles' }, ...(current ? [{ label: current.name }] : [])]} />
-      <main className={`flex-1 mx-auto w-full px-4 md:px-8 pt-8 pb-16 md:pt-5 md:pb-8 ${inside ? 'max-w-6xl' : 'max-w-4xl'}`}>
+      <main className={`flex-1 mx-auto w-full px-4 md:px-8 pt-8 pb-16 md:pt-5 md:pb-8 ${PREVIEW ? 'cn-main' : inside ? 'max-w-6xl' : 'max-w-4xl'}`}>
+        {PREVIEW && <TabBar className="-mx-4 md:-mx-8 mb-4 px-2 md:px-6" active="consoles" onChange={id => { if (id !== 'consoles') window.location.assign(`../profile/?tab=${id}`); else if (inside) openAll(); }}
+          tabs={[{ id: 'dex', label: 'Yours' }, { id: 'recent', label: 'Recent' }, { id: 'progress', label: 'Progress' }, { id: 'backlog', label: 'Backlog' }, { id: 'consoles', label: 'All consoles' }]} />}
         <div className={inside ? 'cn-layout' : ''}>
           {inside && <div className="cn-rail-col">{rail}</div>}
           <div className="min-w-0 flex flex-col gap-4">
-            {header}
+            {pvHeader || header}
             {consolesError && <ErrorState as="h2" title="The console list didn't load" error={consolesError} />}
             <div className="flex flex-col gap-2">{searchBox}{(inside) && achChips}</div>
             {/* under the search, so loading never moves the field you're about to type in */}

@@ -7,6 +7,7 @@ import { getCredentials, clearCredentials, getAchievementUnlocks, getGameInfoAnd
 import { Topbar, Footer, ErrorState, BackLink } from '../assets/ui.js';
 import { TabBar } from '../assets/tabs.js';
 import { ArtBg } from '../assets/sheet.js';
+import { PREVIEW, PvSkeleton } from '../assets/preview.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -21,6 +22,45 @@ const TYPE_CONFIG = {
 function handleAuthError() {
   clearCredentials();
   window.location.replace('../');
+}
+
+// ── Preview build: the badge blown up, how it ranks in its set, its neighbours ────
+
+const pvOrdinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+
+function PvBadge({ src, userAch, known, back, gameHref, gameName }) {
+  const hc = !!userAch?.dateEarnedHardcore, got = !!userAch?.dateEarned;
+  return (
+    <div className="pv-left">
+      <div className={`pv-blow ${known && !got ? 'lk' : ''}`}>
+        <img src={src} alt="" />
+        <div className="crumb"><BackLink href={back} />{gameName && <a href={gameHref} className="truncate">{gameName}</a>}</div>
+      </div>
+      {known && <div className={`pv-stat ${hc ? 'hc' : got ? 'sc' : ''}`}>
+        {got ? <>Unlocked{hc ? '' : ' in softcore'}<span>{formatDate(userAch.dateEarned)}</span></> : 'Not unlocked yet'}
+      </div>}
+    </div>
+  );
+}
+
+function PvRank({ set, achId, data }) {
+  const players = data.totalPlayers;
+  const byRate = [...set].sort((a, b) => b.numAwarded - a.numAwarded || a.id - b.id);
+  const i = byRate.findIndex(a => String(a.id) === String(achId));
+  const max = byRate[0]?.numAwarded || 0;
+  const hc = data.unlocksHardcoreCount;
+  return <>
+    {i >= 0 && max > 0 && set.length > 2 && set.length <= 120 && (
+      <div className="pv-sky" aria-hidden="true">
+        {byRate.map((a, n) => <i key={a.id} className={`${a.dateEarned ? 'e' : ''} ${n === i ? 'on' : ''}`} style={{ '--v': `${Math.max(3, a.numAwarded / max * 100)}%` }} />)}
+      </div>
+    )}
+    <p className="pv-cap">
+      {players > 0 ? <>{Math.min(100, Math.round(data.unlocksCount / players * 100))}% of players have it. </> : null}
+      {i >= 0 && set.length > 2 && <span>{byRate.length - i === 1 ? 'The rarest' : `${pvOrdinal(byRate.length - i)} rarest`} of {byRate.length}. </span>}
+      <span>{data.unlocksCount.toLocaleString()} of {players.toLocaleString()} players, {hc.toLocaleString()} in hardcore.</span>
+    </p>
+  </>;
 }
 
 // ── Main app ──────────────────────────────────────────────────────────────────
@@ -169,8 +209,26 @@ function AchievementApp() {
         || null;
   })();
 
+  // Points, rarity ratio, author, date added, RA link
+  const meta = <>
+    <span className="text-gold num"><Star size={11} />{ach?.points} pts</span>
+    {ratio > 1 && (
+      <span className="num" title="RetroPoints ratio: how much rarer than its points" style={{ color: ratio >= 30 ? 'var(--hc)' : ratio >= 20 ? 'var(--gold)' : ratio >= 10 ? 'var(--accent)' : 'var(--ink-2)' }}>
+        <TrendingUp size={11} />×{ratio.toFixed(1)}
+      </span>
+    )}
+    {ach?.author && <span><User size={11} />{ach.author}</span>}
+    {ach?.dateCreated && <span><Calendar size={11} />{formatDate(ach.dateCreated)}</span>}
+    {achId && <a href={`${SITE_URL}/achievement/${achId}`} target="_blank" rel="noreferrer" className="hover:text-accent-hi transition-colors" aria-label="View on RetroAchievements">RA<ExternalLink size={11} /></a>}
+  </>;
+
   // ── Loading ─────────────────────────────────────────────────────────────────
 
+  if (loading && PREVIEW) return (
+    <div className="min-h-screen bg-page flex flex-col">
+      <Topbar crumbs={[{ label: 'Cheevodex', href: '../profile/' }, { label: null }]} /><PvSkeleton />
+    </div>
+  );
   if (loading) {
     return (
       <div className="min-h-screen bg-page flex flex-col">
@@ -236,9 +294,26 @@ function AchievementApp() {
         { label: ach?.title || 'Achievement' },
       ]} />
 
-      <main className="flex-1 flex flex-col min-w-0">
+      <main className={`flex-1 flex flex-col min-w-0 ${PREVIEW ? 'pv-split' : ''}`}>
+      {PREVIEW && <PvBadge src={badgeSrc} userAch={userAch} known={!!userGame} back={gameId ? `../game/?id=${gameId}` : '../profile/'} gameHref={`../game/?id=${gameId}`} gameName={gameName} />}
+      {PREVIEW && (
+        <div className="min-w-0">
+          <div className="pv-at">
+            <h1>{ach?.title}</h1>
+            <p>{ach?.description}</p>
+            <div className="ah-meta">{meta}{typeConf && <span style={{ color: typeConf.color }}><typeConf.Icon size={11} />{typeConf.label}</span>}</div>
+          </div>
+          {achData && <PvRank set={setOrder} achId={achId} data={achData} />}
+          {(prevAch || nextAch) && (
+            <nav className="pv-pn" aria-label="In this set">
+              {prevAch ? <a href={`?id=${prevAch.id}`} aria-label={`Previous: ${prevAch.title}`}><img src={`${MEDIA_URL}/Badge/${prevAch.badgeName}.png`} alt="" /><span>{prevAch.title}</span></a> : <span />}
+              {nextAch && <a href={`?id=${nextAch.id}`} aria-label={`Next: ${nextAch.title}`}><img src={`${MEDIA_URL}/Badge/${nextAch.badgeName}.png`} alt="" /><span>{nextAch.title}</span></a>}
+            </nav>
+          )}
+        </div>
+      )}
       {/* ── Hero ── */}
-      <div className="phead">
+      {!PREVIEW && <div className="phead">
         {heroBg && <ArtBg urls={[getMediaUrl(heroBg)]} variant="art-header" />}
         <div className="gh-in">
 
@@ -293,17 +368,7 @@ function AchievementApp() {
               </div>
               <p className="text-[13px] text-ink leading-snug mb-2">{ach?.description}</p>
 
-              <div className="ah-meta">
-                <span className="text-gold num"><Star size={11} />{ach?.points} pts</span>
-                {ratio > 1 && (
-                  <span className="num" title="RetroPoints ratio: how much rarer than its points" style={{ color: ratio >= 30 ? 'var(--hc)' : ratio >= 20 ? 'var(--gold)' : ratio >= 10 ? 'var(--accent)' : 'var(--ink-2)' }}>
-                    <TrendingUp size={11} />×{ratio.toFixed(1)}
-                  </span>
-                )}
-                {ach?.author && <span><User size={11} />{ach.author}</span>}
-                {ach?.dateCreated && <span><Calendar size={11} />{formatDate(ach.dateCreated)}</span>}
-                {achId && <a href={`${SITE_URL}/achievement/${achId}`} target="_blank" rel="noreferrer" className="hover:text-accent-hi transition-colors" aria-label="View on RetroAchievements">RA<ExternalLink size={11} /></a>}
-              </div>
+              <div className="ah-meta">{meta}</div>
             </div>
           </div>
         </div>
@@ -328,13 +393,13 @@ function AchievementApp() {
             </div>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* ── Content ── */}
-      <div className="flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-6">
+      <div className={`flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 ${PREVIEW ? 'pv-fill pb-6' : 'py-6'}`}>
 
-        {/* Your Status — always visible */}
-        <div className="mb-5">
+        {/* Your Status — always visible (the preview says it under the badge) */}
+        {!PREVIEW && <div className="mb-5">
           <div className="flex items-center gap-2 mb-2">
             <span className="sec-mark" />
             <span className="sec-t">Your Status</span>
@@ -367,7 +432,7 @@ function AchievementApp() {
               )}
             </div>
           )}
-        </div>
+        </div>}
 
         {/* ── Tab bar (assets/tabs.js) ── */}
         <TabBar className="-mx-4 md:-mx-8 px-2 md:px-6 mb-1" active={activeTab} onChange={switchTab} tabs={[

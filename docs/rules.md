@@ -42,6 +42,7 @@ Values live only in `assets/tokens.css`. Each token exists as `--NAME` (solid) a
 | Structure | `accent`, `accent-hi`, `accent-edge`, `heat-1`, `heat-2` | Links/active/in-progress, hover, avatar frame, heatmap steps |
 | Earned | `gold`, `gold-hi`, `gold-dim`, `gold-press`, `silver`, `bronze` | Mastered/points, hover, subsets, pressed, beaten, third place |
 | Status | `aqua`, `hc`, `danger`, `danger-hi`, `danger-edge`, `warn`, `ok`, `online` | Info, hardcore/error, destructive, missable, success, presence |
+| Preview build | `field`, `unlit` | The progress block's unfilled part; the blue multiplied over art of anything not earned yet |
 | Rarity | `rare`, `very-rare`, `ultra-rare` | Rarity scale (with `ink-2`, `accent` for common/uncommon) |
 | Install banner | `install`, `install-hi`, `install-press` | PWA install button |
 

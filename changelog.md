@@ -42,6 +42,10 @@
 
 - **Try again when it doesn't load,** and it starts from a clean list
 
+### Navigation
+
+- **Try the next design early.** Menu has a new **Preview build** switch, off unless you turn it on. It shows a bolder Cheevodex: your game's own screen across the top, progress as a block that fills with colour, a set as a board of all its badges, your dex as a wall of games that colour in as you play, consoles as tiles, and friends' unlocks as boards of badges. On a computer the navigation moves to a rail on the left. Nothing is taken away (the lists, filters and Compare are one tap from each board), and switching it off brings today's app straight back
+
 ### Polish
 
 - **Easier to read everywhere.** Grey text is lighter, and the smallest text is bigger

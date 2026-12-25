@@ -49,6 +49,8 @@
   --c-rare:          232 129 60;  /* #e8813c Rarity: rare */
   --c-very-rare:     245 224 143;  /* #f5e08f Rarity: very rare */
   --c-ultra-rare:    201 64 64;  /* #c94040 Rarity: ultra rare */
+  --c-field:         16 36 58;  /* #10243a Progress block, the part not done yet (preview build) */
+  --c-unlit:         47 127 203;  /* #2f7fcb Art of what isn't earned yet, multiplied over its grey (preview build) */
   --c-install:       44 151 250;  /* #2c97fa Install banner button */
   --c-install-hi:    90 174 252;  /* #5aaefc Install button hover */
   --c-install-press: 31 127 214;  /* #1f7fd6 Install button active */
@@ -97,6 +99,8 @@
   --rare:          rgb(var(--c-rare));
   --very-rare:     rgb(var(--c-very-rare));
   --ultra-rare:    rgb(var(--c-ultra-rare));
+  --field:         rgb(var(--c-field));
+  --unlit:         rgb(var(--c-unlit));
   --install:       rgb(var(--c-install));
   --install-hi:    rgb(var(--c-install-hi));
   --install-press: rgb(var(--c-install-press));
