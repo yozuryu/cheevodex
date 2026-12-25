@@ -36,7 +36,7 @@ cheevodex/
 │   ├── update-notice.js # New-edition notice (new version published → Reload)
 │   ├── palette.js      # Command palette: one search over the data saved on this device (⌘K / Ctrl+K / '/')
 │   ├── match.js        # Typo-tolerant word matching + the Web Worker searcher (palette, Consoles page)
-│   └── ui.js           # Shared Topbar (Cheevodex brand, desktop page links, ☰ menu) + Footer (React.createElement, no JSX)
+│   └── ui.js           # Shared Topbar (Cheevodex brand, desktop page links, ☰ menu), Footer, ErrorState / ErrorNotice, BackLink (React.createElement, no JSX)
 │
 ├── social/             # Social: friends' unlocks, following / followers, Compare (docs/pages/social.md)
 │   ├── index.html
@@ -44,18 +44,20 @@ cheevodex/
 │
 ├── profile/            # Main profile page (also visitor mode via ?u=<username>)
 │   ├── index.html
-│   ├── app.js          # ~4090 LOC React app
+│   ├── app.js          # ~2690 LOC React app
 │   └── utils/          # Shared utilities — used by ALL pages
 │       ├── ra-api.js   # RA API client (two-layer: raw wrappers + app composites)
 │       ├── constants.js
 │       ├── helpers.js
 │       └── transform.js
 │
-├── game/               # Game detail page (?id=<gameId>)
+├── game/               # Game detail page (?id=<gameId>); utils/poc.js + data/poc-pokemon.json for Professor Oak
 ├── achievement/        # Achievement detail page (?id=<achievementId>)
 ├── console/            # Console list + per-console game list (?id=<consoleId>)
 ├── search/             # Redirect to console/ (the search moved into Consoles)
-└── changelog/          # Changelog viewer page
+├── changelog/          # Changelog viewer page
+├── docs/               # These docs, and the README's images
+└── scripts/            # Dev only: README posters, Professor Oak data (never loaded by the app)
 ```
 
 There is no `user/` directory — visitor mode is the profile page with `?u=<username>`.
@@ -74,7 +76,7 @@ import { getMediaUrl, parseTitle, formatDate, formatTimeAgo } from '../profile/u
 import { getCredentials, clearCredentials, fetchProfile, ... } from '../profile/utils/ra-api.js';
 ```
 
-`assets/ui.js` exports `Topbar` and `Footer`. It uses `React.createElement` (not JSX) because it is not transpiled by Babel. The same holds for `assets/sheet.js`, `assets/tabs.js`, `assets/game-view.js`, `assets/completions.js`, `assets/activity-ui.js` and `assets/time.js`: native ES modules that import `react` through the page's import map. The Topbar's first crumb always renders the brand (codex mark + "Cheevo**dex**" wordmark); the Footer always carries the "Unofficial. Not affiliated with RetroAchievements." line.
+`assets/ui.js` exports `Topbar`, `Footer`, `ErrorState`, `ErrorNotice`, `errorText` and `BackLink`. It uses `React.createElement` (not JSX) because it is not transpiled by Babel. The same holds for `assets/sheet.js`, `assets/tabs.js`, `assets/game-view.js`, `assets/completions.js`, `assets/activity-ui.js` and `assets/time.js`: native ES modules that import `react` through the page's import map. The Topbar's first crumb always renders the brand (codex mark + "Cheevo**dex**" wordmark); the Footer always carries the "Unofficial. Not affiliated with RetroAchievements." line.
 
 Every page `<head>` loads, in order: Tailwind CDN → `tw-config.js` → `tokens.css` → `ui.css` → `motion.css` → Geist / Geist Mono / Silkscreen from Google Fonts.
 
@@ -107,18 +109,18 @@ The only functions `app.js` calls directly (Layer 2). `CACHE_TTL` is **1 minute*
 | Function | Cache key | What it does |
 |---|---|---|
 | `fetchProfile(u, k)` | `ra_profile_{u}` | 5 parallel requests on mount; returns `{ profileData, firstChunkAchievements }` |
-| `fetchAchievementsChunk(u, k, idx)` | `ra_chunk_{u}_{idx}` | 6-month achievement window by index (0 = latest) |
-| `fetchWatchlist(u, k)` | `ra_watchlist_{u}` | Full want-to-play list, all pages |
 | `fetchGameDetails(u, k, gameId)` | `ra_game_{u}_{gameId}` | Game metadata + per-achievement user progress incl. `userTotalPlaytime` |
-| `fetchSocial(u, k)` | `ra_social_{u}` (localStorage, 1h) | Following + followers lists |
+| `fetchSocial(u, k)` | IDB `friend_list`, 24h | Following + followers lists |
 | `fetchCompletionMap(u, k)` | `ra_completion_{u}` (localStorage, 1h) | `{ [gameId]: { numAwarded, maxPossible, award } }` for every game the user has touched |
-| `fetchFriendsActivity(u, k, followingList, { onProgress, onUser, onError })` | `ra_fa_{friendUser}` per user (localStorage, append) | 30-day window via 10-day chunks. No cache → full 3-chunk fetch. Fresh (<1h) → instant serve. Stale (≥1h) → serve stale immediately then incremental delta (≤10d=1 call, ≤20d=2, ≤30d=3, >30d=full refresh). 300ms between chunks, 1000ms between users (only when API called). |
-| `allFriendsCached(followingList)` | — | Returns true if every user has any `ra_fa_*` entry (fresh or stale); stale entries are still served immediately then updated incrementally |
-| `fetchAllAchievements(u, k, { onPartial })` | IDB `progress` store + `progress_ts_{u}` | Last ~12 months of unlocks as two 182-day chunks; `onPartial` fires after chunk 0 |
+| `fetchFriendsActivity(u, k, followingList, { onProgress, onUser, onError })` | IDB `friend_activity`, one row per friend | 30-day window via 10-day chunks. No cache → full 3-chunk fetch. Fresh (<1h) → instant serve. Stale (≥1h) → serve stale immediately then incremental delta (≤10d=1 call, ≤20d=2, ≤30d=3, >30d=full refresh). 300ms between chunks, 1000ms between users (only when API called). |
+| `allFriendsCached(followingList)` | — | Returns true if every user has a `friend_activity` row (fresh or stale); stale entries are still served immediately then updated incrementally |
+| `fetchAndCacheSocialProfiles(u, k, users, { onProfile })` | IDB `social_profiles`, 1h (`PROFILE_SYNC_TTL`, checked by the Social page) | Each person's picture, points, rank, rich presence and last game, one request each, 1 s apart |
+| `fetchAllAchievements(u, k, { onPartial })` | IDB `progress` store, 5 min (`progress_ts_{u}` in `meta`) | Last ~12 months of unlocks as two 182-day chunks; `onPartial` fires after chunk 0 |
 | `fetchBacklog(u, k, onPartial)` | IDB `backlog` store, 24h | Full want-to-play list, all pages |
 | `fetchConsoles(u, k)` | `ra_consoles` (localStorage, 24h) | Active game systems, alphabetical |
 | `fetchConsoleGames(u, k, consoleId)` | IDB `games`/`consoles` stores, 24h | Full game list for one console |
-| `getAllGamesFromDB()` | IDB, no fetch | Whole cached catalog — powers the search page |
+| `getAllGamesFromDB()` | IDB, no fetch | Whole saved catalog — powers the Consoles page and the palette |
+| `getLocalSearchData(u)` | IDB + localStorage, no fetch | Everything the palette searches, whatever its age |
 | `validateCredentials(u, k)` | — | Minimal profile call; throws `AUTH_ERROR` if invalid |
 
 ### `profileData` shape
@@ -155,7 +157,7 @@ Assembled in `profile/app.js`, passed to `transformData()` → `{ profile, games
 rawData = {
   ...profileData,          // from fetchProfile()
   wantToPlayList,          // backlogData — null until the Backlog tab opens
-  recentAchievements: [],  // not used directly — achievements handled via achievementChunks
+  recentAchievements: [],  // not used — unlocks live in the page's `achievements` state
   detailedGameProgress,    // lazy-populated per game via fetchGameDetails()
 }
 ```
@@ -174,20 +176,27 @@ RA API (live)
 ```
 
 - Raw RA API responses are PascalCase (`GameID`, `NumAwarded`). `ra-api.js` maps everything to camelCase before returning.
+- `raFetch` tries a failed request once more (network, 429, 5xx); pages show what still fails with `ErrorState` / `ErrorNotice`.
 - Do not read raw API fields in `app.js`. Call exported composites only.
 - `transform.js` is the single merge point. Do not build derived UI state from raw API data directly.
 
 ## Caching Strategy
 
-| Store | TTL | What is cached |
-|---|---|---|
-| `sessionStorage` | 1 min (`CACHE_TTL`) | Profile data, game details, watchlist (`ra_*` keys) |
-| `localStorage` | 1 hour | Social data (following/followers, `ra_social_*`) |
-| `localStorage` | 1 hour | Completion map for the console coverage strip (`ra_completion_{username}`) |
-| `localStorage` | append (1h freshness) | Per-friend activity (`ra_fa_{username}`): served instantly if any cache exists; incremental delta fetched when stale; full refresh only when missing or delta >30d |
-| `sessionStorage` | 5 min | Per-friend game data on game page (`ra_fg_*`) |
+| Store | Key | TTL | What is cached |
+|---|---|---|---|
+| `sessionStorage` | `ra_profile_{u}`, `ra_game_{u}_{id}` | 1 min (`CACHE_TTL`) | Profile data, one game's details |
+| `sessionStorage` | `ra_fg_{friend}_{id}` | 5 min | A friend's progress in one game (game page) |
+| `localStorage` | `ra_consoles` | 24 h | The console list |
+| `localStorage` | `ra_completion_{u}` | 1 h | Your progress per game (Consoles, palette) |
+| IDB | `progress` | 5 min | Your last 12 months of unlocks, one row per game |
+| IDB | `backlog` | 24 h | Want-to-play list. The Backlog tab shows it whatever its age, until Refresh |
+| IDB | `friend_list` | 24 h | Following and followers |
+| IDB | `social_profiles` | 1 h | Pictures, points, last game of the people you follow and who follow you |
+| IDB | `friend_activity` | 1 h, then topped up | A friend's last 30 days of unlocks: shown at once, then only the missing days are fetched |
+| IDB | `consoles`, `games` | 24 h per console | The game catalog. The Consoles page keeps showing it until you refresh |
+| IDB | `meta` | | Timestamps: `progress_ts_{u}`, `social_profiles_sync_{u}`, `lastFullFetch` |
 
-Bust cache: `sessionStorage.clear()` for session data, `localStorage.removeItem(key)` for social.
+The database is `cheevodex` (version 2, `openDB()` in `ra-api.js`). The menu's **Refresh my data** clears `sessionStorage`, every `ra_*` key in `localStorage`, and `progress`, `friend_activity`, `backlog`, `friend_list` and `meta`; the catalog and `social_profiles` stay. Preferences (`cheevodex:*`, `cdx:*`) are not a cache and are never cleared.
 
 ## Auth
 
@@ -203,7 +212,7 @@ Bust cache: `sessionStorage.clear()` for session data, `localStorage.removeItem(
 ## Search engines
 
 - The sign-in page (`index.html`) carries the title, description, canonical and Open Graph tags, using the website's share image; it links to the website (yozuryu.github.io/cheevodex-site), which holds the full SEO head and sitemap.
-- Pages behind sign-in (profile, game, achievement, console, search) carry `<meta name="robots" content="noindex">`: without an account they render nothing.
+- Pages behind sign-in (profile, social, game, achievement, console, search) carry `<meta name="robots" content="noindex">`: without an account they render nothing.
 - The domain root's `robots.txt` (root site repo) lists the website's sitemap.
 
 ## Command palette

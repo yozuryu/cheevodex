@@ -1,22 +1,28 @@
 # Game Page
 
-**File:** `game/app.js` (~1460 LOC)  
+**File:** `game/app.js` (~1570 LOC)  
 **URL:** `/game/?id=<gameId>`  
 **Auth required:** Yes
 
-## Data Fetched on Mount
+## Data Fetched
 
-All in parallel:
+On mount, in parallel (the page waits for all three):
 
-- `getGameInfoAndUserProgress(username, apiKey, { g: gameId })` — game metadata + per-achievement user progress
-- `getGameHashes(username, apiKey, { i: gameId })` — ROM hashes
-- `getGameProgression(username, apiKey, { i: gameId })` — progression achievements
-- `getGameExtended(username, apiKey, { i: gameId })` — extended game metadata
-- `getActiveClaims(username, apiKey)` — active achievement claims
-- `getGameRankAndScore(username, apiKey, { i: gameId })` — leaderboard rank
-- `getComments(username, apiKey, { t: 1, i: gameId })` — game comments
-- `getGameLeaderboards(username, apiKey, { i: gameId })` — all leaderboards
-- `getUserGameLeaderboards(username, apiKey, { i: gameId })` — user's leaderboard entries
+- `getGameInfoAndUserProgress(username, apiKey, { u: username, g: gameId })`: game metadata + per-achievement user progress
+- `getGameExtended(username, apiKey, { i: gameId })`: extended metadata (authors, dates)
+- `getActiveClaims(username, apiKey)`: achievement claims, filtered to this game (the In dev tag)
+
+A subset then loads its parent with `getGame(username, apiKey, { i: parentGameId })`, in the background.
+
+The rest loads when its tab first opens, and stays for the visit:
+
+| Tab | Requests |
+|---|---|
+| Info | `getGameProgression` (time to beat) |
+| Leaderboards | `getGameLeaderboards`, `getUserGameLeaderboards` (a failure counts as no entries), `getGameRankAndScore` (`t: 0`, top scorers). A board's entries: `getLeaderboardEntries` when it is opened |
+| Community | `getGameRankAndScore` (`t: 1`, recent masters), `getComments` (25 at a time) |
+| Hashes | `getGameHashes` |
+| Professor Oak | `./data/poc-pokemon.json` (a static file) |
 
 ## Tabs
 
@@ -33,15 +39,15 @@ The bar is `TabBar` from `assets/tabs.js` (icon + uppercase label, sliding blue 
 
 ## Reading as a dex (CHV-036)
 
-The game page is the game's **dex entry**: "Dex No.<RA game ID>" above the title (`.dex-no.lg`), the dex record, then a summary (`.dsum`: Developer, Publisher, Genre, Released, Players). In the default achievement view (All, all types, default order) the list is split into chapters (`.dchap`): **Progression** (progression + win-condition achievements, in set order) and **Everything else**, each with its done count and missables flagged. Any filter, type or sort shows the plain list. **See also** (`.seealso`) at the end of the Achievements tab links related entries: the base game of a subset, and the other Professor Oak subsets.
+The game page is the game's **dex entry**: "Dex No.<RA game ID>" above the title (`.dex-no.lg`), the dex record, then from md a summary (`.dsum`: Developer, Publisher, Genre, Released, Players; phones have these in the Info tab). In the default achievement view (All, all types, default order) the list is split into chapters (`.dchap`): **Progression** (progression + win-condition achievements, in set order) and **Everything else**, each with its done count and missables flagged. Any filter, type or sort shows the plain list. **See also** (`.seealso`) at the end of the Achievements tab links related entries: the base game of a subset, and the other Professor Oak subsets.
 
 ## Dex Record
 
-Under the title (CHV-040, replaced the Savepoint-style completion card): a `.dring` with the % (blue, gold + glow at 100%), then Achievements (earned/total), Points (earned/total) and Played (or Players without playtime) as `.dledger` index lines (stacked on phones, three across from md), then the progression as a `.dpath` of diamonds (one per progression / win-condition achievement up to 20; longer chains grouped, a partly done group half-lit) with the done count. A Hardcore / Softcore tag sits at the end of the console line ("Nintendo DS · RA") once anything is unlocked.
+Under the title, one block (`.gh-prog`): a line of numbers (`.gh-nums`: the %, achievements earned/total, points earned/total, then playtime and the Hardcore / Softcore mark on the right; a game not started shows the counts and its players instead), a bar notched every 10% (`.gh-bar`, blue, gold at 100%), then the progression as a `.dpath` of diamonds (one per progression / win-condition achievement up to 20; longer chains grouped, a partly done group half-lit) with the done count.
 
 ## Achievement Controls
 
-One `.frow` of chips with counts (`.fchip`, Savepoint's filter styles): All · Unlocked · Locked, then Progression and Missable (type chips toggle off when tapped again; a type with no achievements is hidden). Below, a `.fbar`: the shown count, the sort select (Default order · Points · Unlock date) and the **Compare** chip that opens the friend picker.
+One `.frow` of chips with counts (`.fchip`, Savepoint's filter styles): All · Unlocked · Locked, then Progression and Missable (type chips toggle off when tapped again; a type with no achievements is hidden). Below, a `.fbar`: the shown count, the sort select (Default order · Points · Unlock date) and the **Compare** chip that opens the friend picker. Show, type and sort live in the URL (`?show=&type=&sort=`, left out at their defaults, written with `replaceState`), so Back from an achievement returns to the same list. With no matches, a **Clear filters** button resets show and type.
 
 ## Difficulty Curve
 
@@ -53,11 +59,11 @@ Each achievement's unlock rate is `numAwarded / numDistinctPlayersCasual`, bucke
 
 | Band | Unlock rate | Color |
 |---|---|---|
-| Common | ≥ 50% | `#8f98a0` |
-| Uncommon | ≥ 25% | `#66c0f4` |
-| Rare | ≥ 10% | `#e8813c` |
-| Very rare | ≥ 5% | `#f5e08f` |
-| Ultra rare | < 5% | `#c94040` |
+| Common | ≥ 50% | `ink-2` |
+| Uncommon | ≥ 25% | `accent` |
+| Rare | ≥ 10% | `rare` |
+| Very rare | ≥ 5% | `very-rare` |
+| Ultra rare | < 5% | `ultra-rare` |
 
 Rarity has its own palette, shared with the profile Stats tab's `RARITY_BANDS` — keep the two
 in sync. The warm tiers separate by lightness rather than hue; see `docs/pages/profile.md` for
@@ -75,7 +81,13 @@ The column row uses **`items-start`, not `items-end`**. Every plot is a fixed 80
 tops aligns the baselines; with `items-end` a wrapped label ("Ultra rare" at 46px) makes its
 column taller and shunts that bar upward off the shared baseline.
 
+## Errors
+
+The page and each lazy tab (Leaderboards, Community, Hashes) show `ErrorState`. `tabErrors[tab]` holds the error and stops the tab's effect from asking again; `retryTab(tab)` clears it. A missing `?id` and a game RA does not know (an empty reply, no `title`) have their own messages without Try again.
+
 ## Achievement Rows
+
+The whole row (`.arow`) opens the achievement: the title's link is stretched over it. A locked row dims its badge only. The author and date added are on the achievement page, not here.
 
 `AchievementRow` props:
 
@@ -88,53 +100,53 @@ column taller and shunts that bar upward off the shared baseline.
 | `friendAch` | object \| null \| undefined | Friend's achievement unlock. `undefined` = no comparison, `null` = loading |
 | `friendUser` | string \| null \| undefined | Friend username. `undefined` = no comparison, `null` = loading |
 
-### Achievement unlock states (left border)
+### Achievement unlock states
 
-| State | Border color | Background |
+| State | Class | Look |
 |---|---|---|
-| Hardcore unlock | `#e5b143` | `#202d39` |
-| Softcore unlock | `#8f98a0` | `#202d39` |
-| Locked | `#323f4c` | `#1b2838`, opacity 60% |
+| Hardcore unlock | `.arow.hc` | Gold |
+| Softcore unlock | `.arow.sc` | Grey |
+| Locked | `.arow.locked` | Badge dimmed with a lock; the text keeps its contrast |
 
 ### Friend comparison column
 
 | State | `friendUser` | `friendAch` | Visual |
 |---|---|---|---|
 | No comparison | `undefined` | — | Column hidden |
-| Loading | `null` | — | Spinner + flat `#2a475e` stripe |
-| HC unlocked | string | `dateEarnedHardcore` set | Gold stripe `#e5b143` + badge image |
-| SC unlocked | string | `dateEarned` set, no HC | Gray stripe `#8f98a0` + badge image |
-| Locked | string | neither set | Dark stripe `#323f4c` + grayscale+dim badge |
+| Loading | `null` | — | Spinner + flat `line` stripe |
+| HC unlocked | string | `dateEarnedHardcore` set | `gold` stripe + badge image |
+| SC unlocked | string | `dateEarned` set, no HC | `ink-2` stripe + badge image |
+| Locked | string | neither set | `line-2` stripe + greyscale, dimmed badge |
 
 Stripe: `w-[3px] self-stretch rounded-full`. Badge: `w-7 h-7 rounded-[2px]`.
 
 ## Friend Comparison Flow
 
-1. User clicks "Select Friend ▾" → `loadFollowing()` fires if not already loaded
-2. `loadFollowing()`: calls `fetchSocial(u, k)` → reads `social.following?.results` → sets `followingList`
+1. User taps the **Compare** chip → `loadFollowing()` fires if not already loaded
+2. `loadFollowing()`: calls `fetchSocial(u, k)` → reads `social.following?.results` → sets `followingList`; pictures come from `getSocialProfileMap()`
 3. User selects a friend → `selectFriendForCompare(friend)`:
-   - Check `sessionStorage` for `ra_fg_{user}_{gameId}` (5-min TTL)
+   - Put `?compare=<friend>` in the URL (a link with it opens the page comparing), then check `sessionStorage` for `ra_fg_{friend}_{gameId}` (5-min TTL)
    - On miss: call `getGameInfoAndUserProgress(username, apiKey, { u: friend.user, g: gameId })`
    - Cache result, set `friendGameData`
 4. `friendAchMap`: `useMemo` → `Map<achievementId, achievementObject>` from `friendGameData.achievements`
-5. Deselect: click X on selected friend chip → `setSelectedFriend(null)`, clear `friendGameData`
+5. A banner above the list names the friend with their progress; its ✕ stops comparing (`setSelectedFriend(null)`, clears `friendGameData` and `?compare=`)
 
 ## Achievement Type Badges
 
 | Type | Icon | Color | Meaning |
 |---|---|---|---|
-| `progression` | Trophy | `#e5b143` | Required to complete game |
-| `win_condition` | Crown | `#ff6b6b` | Triggers game completion |
-| `missable` | AlertTriangle | `#ff9800` | Can be permanently missed |
+| `progression` | Trophy | `gold` | Required to complete game |
+| `win_condition` | Crown | `hc` | Triggers game completion |
+| `missable` | AlertTriangle | `warn` | Can be permanently missed |
 
 ## Award Badges
 
 | Award | Label | Color |
 |---|---|---|
-| `mastered` | Mastered | `#e5b143` |
-| `completed` | Completed | `#e5b143` |
-| `beaten-hardcore` | Beaten | `#b8c4ce` (silver) |
-| `beaten-softcore` | Beaten (SC) | `#8f98a0` |
+| `mastered` | Mastered | `gold` |
+| `completed` | Completed | `gold` |
+| `beaten-hardcore` | Beaten | `silver` |
+| `beaten-softcore` | Beaten (SC) | `ink-2` |
 
 ## Professor Oak Challenge Tab
 
@@ -159,7 +171,7 @@ The tab only appears in the tab bar when `findPocSubset(gameId)` returns non-nul
 
 ### Data fetch
 
-No separate fetch — since the tab only appears while already viewing the subset's own page, the achievement data fetched on mount for the page (`getGameInfoAndUserProgress`, see Mount Sequence above) *is* the POC data. `achList` (already computed for the Achievements tab) is reused directly.
+No separate fetch — since the tab only appears while already viewing the subset's own page, the achievement data fetched on mount for the page (`getGameInfoAndUserProgress`, see Data Fetched above) *is* the POC data. `achList` (already computed for the Achievements tab) is reused directly.
 
 ### Checkpoint parsing (`game/utils/poc.js`)
 
@@ -204,30 +216,26 @@ One checkpoint at a time, built from the B design ("to-do by method").
 
 | Data | Cache | TTL |
 |---|---|---|
-| Following list | `localStorage` via `fetchSocial` | 1 hour |
-| Per-friend game data | `sessionStorage` key `ra_fg_{user}_{gameId}` | 5 min |
+| Following list | IDB `friend_list` via `fetchSocial` | 24 hours |
+| Per-friend game data | `sessionStorage` key `ra_fg_{friend}_{gameId}` | 5 min |
 
 ## Mobile
 
 ### Header
 
-The hero is a `.phead` (`assets/ui.css`): the game's in-game or title art blurred behind (`ArtBg` variant `art-header`, parent game's art for subsets; plain charcoal if none loads) with the gold/blue glows; the icon sits in `.phead-av.game`, ringed gold when mastered/completed and silver when beaten. On a subset, a SUBSET tag sits beside the subset's name on one line under the title, with the "Subset of <parent>" pill below it.
+The hero is a `.phead.ghead` (`assets/ui.css`): the game's in-game or title art blurred behind (`ArtBg` variant `art-header`, parent game's art for subsets; plain charcoal if none loads) with the gold/blue glows. From the top: `.gh-nav` (Back on phones, Dex No., the RA link), `.gh-id` (the icon in `.phead-av.game`, ringed gold when mastered/completed and silver when beaten; the title; the console link and tags), then the dex record.
 
-```jsx
-<div className="relative max-w-4xl mx-auto px-4 md:px-8 pt-8 pb-4 md:pt-5">
-  <div className="phead-av game ...">  {/* game icon with award ring */}
-  <h1 className="text-[18px] md:text-[22px] ... art-shadow">
-```
+A subset is titled with its own name, with "Subset of <game>" under it. The game's name comes from the parent's data, or from the subset's own title until that arrives or if it never does.
 
-### Dex record
+### Compact header
 
-Ring beside the index lines; the lines stack on phones and sit three across from md. The facts are one line on phones (`md:hidden`) and a labelled block from md.
+`.gstrip` (icon, name, dex number, % and count, a thin progress line) is pinned under the Topbar once the tab bar sticks (`stuck`, checked on scroll and resize). A tap scrolls to the top. It is `aria-hidden`: it repeats the header.
 
 ### Tab bar
 
-`.ptabs` is sticky at the top (`md:top-[26px]` below the desktop Topbar). Icon + label; the row scrolls sideways and keeps the active tab in view. Swipe on the content to change tab.
+`.ptabs.gtabs` is sticky under the compact header (`--topbar` + `--gstrip`). Icon + label; the row scrolls sideways and keeps the active tab in view. Swipe on the content to change tab.
 
-### Content sections (Leaderboards, Comments)
+### Content sections (Leaderboards, Community)
 
 Sidebar panels switch from stacked to side-by-side at `md`:
 
@@ -238,4 +246,4 @@ Sidebar panels switch from stacked to side-by-side at `md`:
 
 ### Friend comparison picker
 
-No mobile-specific layout override — the picker dropdown and chip are full-width on mobile by default.
+No mobile-specific layout: a 224px dropdown under the Compare chip, aligned to its right edge.

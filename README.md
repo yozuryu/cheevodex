@@ -23,7 +23,7 @@ Cheevodex is a free, open-source [RetroAchievements](https://retroachievements.o
 ## What you get
 
 - **The Dex.** Every game you have played as a numbered entry with its progress ring. Search by name or dex number, filter to unbeaten, beaten or mastered, or read it console by console.
-- **Dex records.** Each game opens as a record: a completion ring (blue in progress, silver beaten, gold mastered), achievements, points and time played, and a progression path with one diamond per progression achievement. Then the achievements themselves, the leaderboards, the community and the supported hashes.
+- **Dex records.** Each game opens as a record: how far you are as a bar (blue in progress, gold at 100%), achievements, points and time played, and a progression path with one diamond per progression achievement. Then the achievements themselves, the leaderboards, the community and the supported hashes. The game's name and your progress stay in view as you scroll.
 - **Activity.** The games you moved in the last 14 days, every run of unlocks day by day, a year of streaks and a heatmap.
 - **Social.** Your friends' activity on one timeline, each friend in a colour worked out from their name, beside who you follow and who follows you; on a phone you swipe between them. Compare yourself with anyone: who leads in how many of the games you share, and each game's progress ring around both your faces.
 - **Backlog.** Your RetroAchievements want-to-play list as an index: the games you have started up next, then every game by console under A to Z, lit up once you start it, with the points on offer for the rest.

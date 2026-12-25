@@ -92,7 +92,7 @@ import { /* Lucide icons */ } from 'lucide-react';
 import { MEDIA_URL, SITE_URL } from '../profile/utils/constants.js';
 import { getMediaUrl, parseTitle, formatTimeAgo } from '../profile/utils/helpers.js';
 import { getCredentials, clearCredentials /* , other ra-api exports */ } from '../profile/utils/ra-api.js';
-import { Topbar, Footer } from '../assets/ui.js';
+import { Topbar, Footer, ErrorState } from '../assets/ui.js';
 
 function handleAuthError() {
   clearCredentials();
@@ -102,6 +102,7 @@ function handleAuthError() {
 function App() {
   const [creds, setCreds] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);   // the caught error itself: ErrorState words it
   // ... page state
 
   useEffect(() => {
@@ -117,7 +118,7 @@ function App() {
     <div className="min-h-screen bg-page text-ink">
       <Topbar />
       <main className="max-w-4xl mx-auto px-4 md:px-8 pt-8 pb-5 md:pt-5">
-        {/* page content */}
+        {error ? <ErrorState title="This page didn't load" error={error} /> : null /* page content */}
       </main>
       <Footer />
     </div>
@@ -129,13 +130,15 @@ createRoot(document.getElementById('root')).render(<App />);
 
 ### Auth rules
 - Call `getCredentials()` on mount. If null → `handleAuthError()`.
-- Wrap every API call in try/catch: `if (err.message === 'AUTH_ERROR') handleAuthError()`.
+- Wrap every API call in try/catch: `if (err.message === 'AUTH_ERROR') handleAuthError(); else setError(err)`. Never show a failed request as an empty list.
 
 ### Layout rules (apply to every page)
 - Page header: `pt-8 pb-5 md:pt-5` — the extra `pt-8` compensates for the hidden Topbar on mobile.
 - Content: `px-4 md:px-8` on the main container.
 - Sticky bars that span edge-to-edge: `-mx-4 md:-mx-8`.
-- Sticky top offset: `top-0 md:top-[26px]` — desktop Topbar is 26px tall.
+- Sticky top offset: `var(--topbar)` (the status bar on phones, the Topbar from md). Never a pixel value.
+- A detail page opens with `.gh-in` > `.gh-nav` and a `BackLink` (see `game/app.js`).
+- Text is 11px or larger, in `ink`, `ink-2` or `ink-3`; `ink-4` is never text.
 - Scroll-to-top FAB: use class `scroll-top-btn` (mobile-nav.js repositions it above the nav bar).
 
 ### Section header pattern
@@ -145,7 +148,7 @@ createRoot(document.getElementById('root')).render(<App />);
   <span className="sec-t">Section title</span>
 </div>
 ```
-Blue diamond + blue sentence-case title with a fading underline (styles in `assets/ui.css`). Colours only from tokens (`docs/rules.md`): never write a hex.
+Blue diamond + blue sentence-case title with a solid underline (styles in `assets/ui.css`). Colours only from tokens (`docs/rules.md`): never write a hex.
 
 ### Mobile layout
 - Single breakpoint: `md` = 768px.

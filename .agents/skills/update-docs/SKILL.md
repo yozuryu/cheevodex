@@ -27,8 +27,11 @@ You don't need to update docs for pure styling tweaks, minor bug fixes, or inter
 | Profile page (`profile/app.js`) | `docs/pages/profile.md` |
 | Game page (`game/app.js`) | `docs/pages/game.md` |
 | Achievement page (`achievement/app.js`) | `docs/pages/achievement.md` |
-| Console page (`console/app.js`) | `docs/pages/console.md` |
-| Settings page (`settings/`) | `docs/pages/settings.md` |
+| Consoles page (`console/app.js`) | `docs/pages/console.md` |
+| Social page (`social/app.js`) | `docs/pages/social.md` |
+| Search (redirect) (`search/index.html`) | `docs/pages/search.md` |
+| Professor Oak data (`scripts/poc-data-gen.js`) | `docs/poc-data-generation.md` |
+| Settings (removed; now the menu in `assets/mobile-nav.js`) | `docs/pages/settings.md` |
 | Changelog page (`changelog/app.js`) | `docs/pages/changelog.md` |
 | Global rules (styling, design system, auth, API rules) | `docs/rules.md` |
 | Repo layout, stack, data flow, caching, PWA | `docs/architecture.md` |

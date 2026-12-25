@@ -65,14 +65,14 @@ export const POC_GAMES = {
 };
 ```
 
-`version` must match what you passed to `--subset` in Step 3 — it's the key used to look up `locations` in the reference data at runtime. `label` is shown on the sibling-version links when a parent has more than one subset.
+`version` must match what you passed to `--subset` in Step 3 — it's the key used to look up `locations` in the reference data at runtime. `label` is shown in the version switch when a parent has more than one subset.
 
 ## Step 5 — Verify in the browser
 
 Start a static server from the repo root (`python3 -m http.server 8934`) and open `game/?id=<subset-id>&tab=poc` — the **subset's** own ID, not the parent's. Check:
 
-- The checkpoint accordion renders, and (if there's a sibling subset) an "Also see" link to it appears.
-- The currently-active checkpoint auto-expands.
+- The strip of leader chips renders with each checkpoint's count, and (if there's a sibling subset) the version switch above it links to the other one.
+- It opens on the checkpoint you are working towards (the first one not cleared), on **To do**.
 - A few locked species show sensible location/evolution hints — spot-check against your own game knowledge, since the data is API-sourced but summarized/formatted by the script.
 - Species with no structured hint fall back to readable achievement description text (not a blank line).
 - With **Debug Mode** on, the console shows no `[POC] checkpoint counts off target` warning. If it does, one or more species achievements have IDs out of order: find the one that's grouped too early or too late (compare with the sibling version, or with where the Pokémon is actually catchable) and pin it with the subset's `moves: { <speciesAchId>: <markerAchId> }` in `POC_GAMES`.

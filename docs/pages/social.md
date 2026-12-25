@@ -9,13 +9,13 @@
 | Phone (< md) | The header (icon, **Social**, following / followers counts), then a sticky `TabBar` (`assets/tabs.js`) **Activity · Following N · Followers N** (`?view=`, absent = activity; the old `?view=unlocks` opens Activity), the open tab's sync time and controls, the tab below. `useSwipeTabs` swipes between them like the profile's tabs |
 | md and up | The same header, then two columns: **Activity** (feed) beside a 400px **People** rail (Following / Followers chips and the A–Z / Points sort, which sits on the right as one unit and drops to its own line rather than splitting) |
 
-`useWide()` (`matchMedia('(min-width: 768px)')`) picks the layout; on phones `SocialTab` gets `subTab` from the tab bar and `hideTabs`. Day headings pin under the tab bar on phones (`.tl-tabs .tday`, 43px) and under the top bar on desktop (`.soc .tl-tabs .tday`, 37px).
+`useWide()` (`matchMedia('(min-width: 768px)')`) picks the layout; on phones `SocialTab` gets `subTab` from the tab bar and `hideTabs`. Day headings pin under the tab bar on phones (`.tl-tabs .tday`, 43px) and under the top bar on desktop (`.soc .tl-tabs .tday`, `--topbar`).
 
 ## Data
 
 | Part | Source | Cache |
 |---|---|---|
-| Following / followers | `fetchSocial()` (`API_GetUsersIFollow` + `API_GetUsersFollowingMe`) | IDB, a day; Refresh forces it |
+| Following / followers | `fetchSocial()` (`API_GetUsersIFollow` + `API_GetUsersFollowingMe`) | IDB `friend_list`, a day; Refresh forces it |
 | People's pictures, last played, rich presence | `fetchAndCacheSocialProfiles()` (`API_GetUserSummary` per person, 1 s apart) | IDB, an hour (`PROFILE_SYNC_TTL`) |
 | Friends' unlocks | `fetchFriendsActivity()` (`API_GetAchievementsEarnedBetween`, last 30 days in three windows, one friend at a time), started once the following list is in | IDB per friend, an hour; Refresh marks them stale, Reset clears them |
 | Compare (`CompareModal`: header You vs them, each avatar ringed in their colour, you `--accent`, them `friendColor()`; a split bar of who leads; each game's two cells with the avatar inside its progress ring (`.cmpx-ring`, track `--rt` tinted in the person's colour), %, count, mode, the leader's tinted) | `getUserCompletionProgress()` for you and for them, in parallel, when it opens | none |
@@ -27,11 +27,11 @@
 - Days: runs (first 100, then Show more days) grouped by local day, a friend's consecutive runs as one `FriendPost` (avatar node, name, time, "+N in N games") on the day's rail (`.fposts`), under a `DayHead` (unlocks · friends)
 - `FriendRun`: `RunStrip` (icon, title with Subset / tilde tags, subset name, mode icon, dex number, console, time range; +N and points) linking to the game in compare mode, then up to 10 badges (7 on phones, gold edge for hardcore) that open to the full unlock rows
 - Colours: `friendColor(username)` (hue, saturation and lightness from a hash of the name, within readable bounds; `--fc`) for each friend's ring and name; the run's edge and wash are its mode (gold hardcore, grey softcore, split mixed)
-- States: skeleton (`FriendsSkeleton`) while loading, an error box with Try again, "You're not following anyone yet", and one quiet line naming friends whose fetch failed
+- States: skeleton (`FriendsSkeleton`) while loading, `ErrorState` with Try again (also when the following list itself fails, which must not read as an empty list), "You're not following anyone yet", and one quiet line naming friends whose fetch failed
 
 ## People (`SocialTab`, `SocialUserRow`) and Compare (`CompareModal`)
 
-Rows: avatar (green dot when active in the last hour), name in gold, ⇄ for a mutual follow, last played game and time (within a week) or "Last active", rich presence, points (softcore players' softcore points in grey), and **Compare**. Compare is a sheet: index lines (Shared, You ahead, Tied, They're ahead), a sort (Biggest gap, Mine, Theirs, A–Z), and one row per shared game with both players' rings.
+Rows: avatar (green dot when active in the last hour), name in gold, ⇄ for a mutual follow, last played game and time (within a week) or "Last active", rich presence, points (softcore players' softcore points in grey), and **Compare**. Compare is a sheet: index lines (Shared, You ahead, Tied, They're ahead), a sort (Biggest gap, Mine, Theirs, A–Z), and one row per shared game with both players' rings. If either library fails to load, the sheet shows `ErrorState` with Try again.
 
 ## Navigation
 

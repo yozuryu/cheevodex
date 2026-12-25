@@ -1,6 +1,6 @@
 # Achievement Page
 
-**File:** `achievement/app.js` (~580 LOC)  
+**File:** `achievement/app.js` (~540 LOC)  
 **URL:** `/achievement/?id=<achievementId>`  
 **Auth required:** Yes
 
@@ -10,41 +10,40 @@ Rendered with `TabBar` from `assets/tabs.js` (sliding blue underline; unlock cou
 
 | Tab | Contents |
 |---|---|
-| Unlocks | List of players who unlocked the achievement (HC + SC) |
-| Comments | RA achievement comment thread |
-| Changelog | RA achievement revision history |
+| Recent Unlocks (`unlocks`) | Players who unlocked it (HC + SC), 50 at a time |
+| Comments (`comments`) | RA achievement comment thread, 25 at a time |
+| Changelog (`changelog`) | Revision history: the same comments, by the user "Server" |
+
+The open tab is in `?tab=`.
 
 ## Data Fetched
 
-- `getAchievementUnlocks(username, apiKey, { a: achievementId })` — unlock list (HC + SC)
-- `getGameInfoAndUserProgress(username, apiKey, { g: gameId })` — game context + user's unlock status
-- `getComments(username, apiKey, { t: 2, i: achievementId })` — achievement comments
+1. `getAchievementUnlocks(username, apiKey, { a: achievementId, c: 50 })`: the achievement, its game and console, the unlock counts and the first 50 unlocks
+2. Then `getGameInfoAndUserProgress(username, apiKey, { u: username, g: gameId })`, with the game ID from step 1: the user's unlock status, the set's order and the art. If it fails the page still shows, without them
+3. When Comments or Changelog first opens: `getComments(username, apiKey, { t: 2, i: achievementId, c: 25 })`
 
-Game ID is extracted from the achievement data returned by `getGameInfoAndUserProgress`.
+## Errors
 
-## Mobile
+The page shows `ErrorState`; a missing `?id` reads as not found. Comments that fail show it in their tab, and Try again clears `commentsError`, which runs the request again.
+
+## Layout
 
 ### Header
 
-```jsx
-<div className="relative max-w-3xl mx-auto px-4 md:px-8 pt-8 pb-4 md:pt-5">
-  <div className="w-16 h-16 md:w-28 md:h-28 ...">  {/* badge — larger on desktop */}
-```
+A `.phead` on the game page's `.gh-in` frame:
 
-The badge grows significantly at `md` (`w-16 → w-28`) because achievement pages are detail-focused.
+1. `.gh-nav`: Back (phones only), "No.<game ID> · n/N" (its place in the set by `displayOrder`) and previous / next, which are arrows alone on phones
+2. The game (`.ah-game`) and its console
+3. The badge (64px, 112px from md), the title with its type tag, the description, and `.ah-meta`: points, RetroRatio, author, date added, the RA link
 
-### Stats bar
+### Stats strip
 
-`grid grid-flow-col auto-cols-fr` — equal-width columns at all sizes.
+Three index lines (`.dledger.ach-lines`) under the hero: Unlocked in hardcore, Unlocked in total, Players of the game.
 
-### Filter bar
+### Your Status
 
-Sticky at `top-0 md:top-[26px]`. Full-width across `max-w-3xl` container.
+Always shown above the tabs: when you unlocked it and in which mode, or "Not yet unlocked".
 
 ### Content
 
 Full-width single-column list at all sizes. No layout shift between mobile and desktop.
-
-## Part of its dex (CHV-038)
-
-Above the badge: "Dex No.<game ID> · n of N" (position in the set by `displayOrder`, from the user's game progress already loaded) and Prev / Next chips that move through the set.

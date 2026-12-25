@@ -16,7 +16,7 @@ Write or update `changelog.md` after any code change. Knows the `## vYY.MM.DD` f
 Scaffold a new page (`index.html` + `app.js`) with the exact CDN versions, shared stylesheets (the skeleton shimmer included), importmap, auth pattern, mobile layout rules, and shared imports pre-filled correctly.
 
 ### `add-ra-endpoint`
-Add a new RA API endpoint to `profile/utils/ra-api.js`. Covers the two-layer architecture (raw wrapper → camelCase map, app composite → sessionStorage/IDB cache), cache key conventions, `AUTH_ERROR` handling, and updating `ra-api.md`.
+Add a new RA API endpoint to `profile/utils/ra-api.js`. Covers the two-layer architecture (raw wrapper → camelCase map, app composite → sessionStorage / localStorage / IDB cache), cache key conventions, `AUTH_ERROR` handling, and updating `ra-api.md`.
 
 ### `update-docs`
 Update `docs/pages/*.md`, `docs/rules.md`, or `docs/architecture.md` when page behaviour changes. Knows which doc maps to which page and what each doc's sections cover.
@@ -27,5 +27,5 @@ Update `docs/pages/*.md`, `docs/rules.md`, or `docs/architecture.md` when page b
 - All components for a page live in one `app.js` — no separate component files.
 - Never call `raFetch` directly from `app.js`. Use exported composites from `ra-api.js` only.
 - Every page calls `getCredentials()` on mount; null → `handleAuthError()` → redirect.
-- Tailwind `className` for fixed styles, inline `style={{}}` for dynamic values, `<style>` + `@keyframes` for animations. No CSS files.
+- Tailwind `className` for fixed styles, inline `style={{}}` for dynamic values, `<style>` + `@keyframes` for animations. Colours only from tokens; CSS shared by pages lives in `assets/*.css`.
 - Full rules: `docs/rules.md` · Architecture: `docs/architecture.md`

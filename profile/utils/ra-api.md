@@ -33,7 +33,7 @@ All raw RA responses are PascalCase; everything exported from this module is cam
 | Layer | Functions | Caching |
 |---|---|---|
 | **Raw endpoint wrappers** | `getUserProfile`, `getGame`, `getAchievementsEarnedBetween`, … | None — pure fetch + map |
-| **App composites** | `fetchProfile`, `fetchAchievementsChunk`, `fetchWatchlist`, `fetchGameDetails`, `fetchCompletionMap`, `fetchAllAchievements`, `fetchBacklog`, `fetchConsoles`, `fetchConsoleGames`, `fetchSocial`, `fetchFriendsActivity`, `validateCredentials` | sessionStorage (`CACHE_TTL` = 1 min), or IDB / localStorage with their own TTLs |
+| **App composites** | `fetchProfile`, `fetchGameDetails`, `fetchCompletionMap`, `fetchAllAchievements`, `fetchBacklog`, `fetchConsoles`, `fetchConsoleGames`, `fetchSocial`, `fetchFriendsActivity`, `validateCredentials` | sessionStorage (`CACHE_TTL` = 1 min), or IDB / localStorage with their own TTLs |
 
 Raw wrappers are safe to call in any context. App composites are what `app.js` uses.
 
@@ -46,8 +46,6 @@ CACHE_TTL = 1 * 60 * 1000  // 1 minute
 | Composite | sessionStorage key |
 |---|---|
 | `fetchProfile(username, …)` | `ra_profile_{username}` |
-| `fetchAchievementsChunk(username, …, idx)` | `ra_chunk_{username}_{idx}` |
-| `fetchWatchlist(username, …)` | `ra_watchlist_{username}` |
 | `fetchGameDetails(username, …, gameId)` | `ra_game_{username}_{gameId}` |
 
 **To bust cache manually** (e.g. after a "Refresh" button):
@@ -76,6 +74,8 @@ All functions throw on failure. Two error types:
 |---|---|---|
 | `'AUTH_ERROR'` | HTTP 401, or API returned `{ message: "Credentials are required." }` | Call `clearCredentials()` and redirect to login |
 | `'HTTP {status}'` | Non-401 HTTP error (500, 404, etc.) | Show error UI or retry |
+
+**Retry:** `raFetch` tries once more after 1 s (3 s on a 429) when the network fails or RA answers 429 or 5xx. It does not retry when the device is offline, on `AUTH_ERROR`, or on any other 4xx. `raFetchOnce` makes a single attempt; use it inside `withRetry()` or any loop with its own retries, so attempts do not multiply.
 
 The app's `handleAuthError()` in `app.js` handles `AUTH_ERROR` globally.
 
@@ -521,7 +521,7 @@ All achievements unlocked on a specific calendar day (UTC).
 getUserWantToPlayList(username, apiKey, { u? })
 ```
 
-User's want-to-play list. **Auto-paginated** (100/page, 1 s between pages).
+User's want-to-play list. **Auto-paginated** (500/page, 1 s between pages).
 
 **PHP:** `API_GetUserWantToPlayList.php`
 
@@ -1611,14 +1611,15 @@ const gameTickets = await getTicketData(username, apiKey, { gameId: 228 });
 
 ## App Composites
 
-These are the only functions `app.js` should call. They compose raw endpoint calls and add
-sessionStorage caching.
+The functions `app.js` calls for anything cached. They compose raw endpoint calls and add caching:
+`sessionStorage`, `localStorage` or IndexedDB. Pages may call a raw wrapper directly for data that is
+not cached (the game and achievement pages do); never `raFetch`.
 
 ---
 
-### `fetchProfile(username, apiKey)`
+### `fetchProfile(username, apiKey, targetUser?)`
 
-Fires **5 parallel requests** on initial page load. No delay needed between them (all different endpoints).
+Fires **5 parallel requests** on initial page load, for `targetUser` when given (visitor mode), else for you. No delay needed between them (all different endpoints).
 
 Requests fired:
 1. `API_GetUserProfile`
@@ -1629,7 +1630,7 @@ Requests fired:
 
 **Returns:** `{ profileData, firstChunkAchievements }`
 
-- `firstChunkAchievements` — array of achievement unlock objects (last 6 months), used to seed the Activity tab and compute `points7Days`/`points30Days`.
+- `firstChunkAchievements` — array of achievement unlock objects (last 6 months), used to compute `points7Days`/`points30Days`; the command palette also reads it from the cached result.
 - `profileData` — merged object consumed by `transformData()`:
 
 ```js
@@ -1662,48 +1663,14 @@ Requests fired:
 }
 ```
 
-**Cache key:** `ra_profile_{username}` — TTL 1 minute (`CACHE_TTL`).
-
----
-
-### `fetchAchievementsChunk(username, apiKey, chunkIndex)`
-
-Fetches a 6-month window of achievements.
-
-| `chunkIndex` | Time window |
-|---|---|
-| `0` | Most recent 6 months |
-| `1` | 6–12 months ago |
-
-**Returns:** `Array` — same shape as [`getAchievementsEarnedBetween`](#getachievementsearnedBetween).
-
-**Cache key:** `ra_chunk_{username}_{chunkIndex}` — TTL 1 minute (`CACHE_TTL`).
-
-> **Note:** The app uses `TOTAL_ACH_CHUNKS = 2` and loads both chunks eagerly when the
-> Activity tab is first opened, with a 1-second stagger between them.
-
----
-
-### `fetchWatchlist(username, apiKey)`
-
-Fetches the full want-to-play list (all pages, 100/page, 1 s between pages).
-
-**Returns:**
-```js
-{
-  total:   number,
-  results: [{ id, title, consoleName, imageIcon, pointsTotal, achievementsPublished }]
-}
-```
-
-**Cache key:** `ra_watchlist_{username}` — TTL 1 minute (`CACHE_TTL`).
+**Cache key:** `ra_profile_{targetUser or username}` — TTL 1 minute (`CACHE_TTL`).
 
 ---
 
 ### `fetchGameDetails(username, apiKey, gameId)`
 
-Fetches `API_GetGameInfoAndUserProgress` for a single game. Called lazily when a game modal
-is opened and `game.achievements` is empty.
+Fetches `API_GetGameInfoAndUserProgress` for a single game. Only the profile's
+game modal uses it, which nothing opens today.
 
 **Returns:**
 ```js
@@ -1755,14 +1722,31 @@ or `localStorage` rather than `sessionStorage`, so each carries its own TTL.
 
 | Function | Store | TTL | Returns |
 |---|---|---|---|
-| `fetchAllAchievements(u, k, { onPartial }, force)` | IDB `progress`, keyed `[username, gameId]` | 1 min (`progress_ts_{u}`) | Last ~12 months of unlocks (two 182-day chunks), newest first. `onPartial` fires after chunk 0 |
+| `fetchAllAchievements(u, k, { onPartial }, force)` | IDB `progress`, keyed `[username, gameId]` | 5 min (`progress_ts_{u}` in `meta`) | Last ~12 months of unlocks (two 182-day chunks), newest first. `onPartial` fires after chunk 0 |
 | `fetchBacklog(u, k, onPartial, force)` | IDB `backlog` | 24 h | `{ total, results }` — full want-to-play list, all pages |
 | `fetchConsoles(u, k)` | `ra_consoles` (localStorage) | 24 h | Active game systems, alphabetical |
-| `fetchConsoleGames(u, k, consoleId, force)` | IDB `games` + `consoles` | 24 h | Every game on one console, `~z~` filtered, tagged titles last |
+| `fetchConsoleGames(u, k, consoleId, force, onProgress)` | IDB `games` + `consoles` | 24 h | Every game on one console, `~z~` filtered, tagged titles last. `onProgress(gamesSoFar)` after each page of 500 |
 | `getAllGamesFromDB()` | IDB, no network | — | `{ games, consolesFetched, lastFullFetch }` — the whole cached catalog |
-| `markAllGamesFullFetch()` | IDB `meta` | — | Stamps `lastFullFetch`; used by the search page after a full catalog sync |
-| `fetchSocial(u, k, force)` | `ra_social_{u}` (localStorage) | 1 h | `{ following, followers }` |
-| `fetchFriendsActivity(u, k, list, cbs)` | IDB `friend_activity` per user | 1 h freshness, incremental | 30-day merged friend feed; see `docs/pages/profile.md` |
+| `markAllGamesFullFetch()` | IDB `meta` | — | Stamps `lastFullFetch`; used by the Consoles page once every console is saved |
+| `fetchSocial(u, k, force)` | IDB `friend_list` | 24 h | `{ following, followers }` |
+| `fetchFriendsActivity(u, k, list, cbs)` | IDB `friend_activity` per user | 1 h freshness, incremental | 30 days of unlocks per friend, through `onUser(user, unlocks)`, `onProgress(done, total)` and `onError(user, message)`; see `docs/pages/social.md` |
+| `fetchAndCacheSocialProfiles(u, k, users, { onProfile })` | IDB `social_profiles` | 1 h (`PROFILE_SYNC_TTL`, the caller checks `getSocialProfilesSyncTs`) | One `API_GetUserSummary` per person, 1 s apart; a failed one is skipped |
+| `getLocalSearchData(u)` | IDB + `localStorage`, no network | — | Everything the command palette searches, whatever its age |
+
+### Reading and clearing what is saved
+
+No network. Each works on one IndexedDB store.
+
+| Function | Store | What it does |
+|---|---|---|
+| `getBacklog(u)` / `setBacklog(u, total, results)` / `clearBacklog(u)` | `backlog` | The saved list as `{ username, ts, total, results }`, or null |
+| `getSocialData(u)` / `setSocialData(u, data)` | `friend_list` | `{ username, ts, following, followers }`, or null |
+| `getSocialProfileMap(users)` | `social_profiles` | `Map<user, profile>` of the ones saved |
+| `getSocialProfilesSyncTs(u)` / `setSocialProfilesSyncTs(u)` | `meta` | When the profiles were last synced |
+| `allFriendsCached(list)` | `friend_activity` | True when every friend has a row, fresh or not |
+| `getFriendActivityMap(users)` | `friend_activity` | `Map<user, { gameId, gameTitle, gameIcon, lastTs }>`: latest unlock in the last 7 days |
+| `staleFriendActivity(u)` / `clearAllFriendActivity()` | `friend_activity` | Mark one friend for an update / delete them all |
+| `clearProgress(u)` | `progress` | Delete your saved unlocks |
 
 ---
 

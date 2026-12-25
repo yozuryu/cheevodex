@@ -17,7 +17,7 @@ Fetches `/changelog.md` at runtime (network-first via service worker — always 
   date: string,          // "v26.04.28"
   summary: string|null,  // one-line summary after the version header
   sections: [{
-    title: string,       // e.g. "RetroAchievements"
+    title: string,       // e.g. "Game Page"
     entries: string[],   // bullet point text
   }]
 }]
@@ -39,23 +39,23 @@ The page reads as the codex's edition log (styles: the "Changelog" block in `ass
 
 Sections render in this order (defined in `SECTION_ORDER`):
 
-1. RetroAchievements API — gold `#e5b143`
-2. Auth — cyan `#57cbde`
-3. Cache — cyan `#57cbde`
-4. Structure — gray `#8f98a0`
-5. Profile — blue `#66c0f4`
-6. Social — blue `#66c0f4`
-7. Game Page — gray `#8f98a0`
-8. Console Page — gold `#e5b143`
-9. Achievement Page — cyan `#57cbde`
-10. Backlog — blue `#66c0f4`
-11. Settings — gray `#8f98a0`
-12. Search — blue `#66c0f4`
-13. Navigation — blue `#66c0f4`
-14. Polish — dark gray `#546270`
-15. User Page — gold `#e5b143`
+1. RetroAchievements API — `gold`
+2. Auth — `aqua`
+3. Cache — `aqua`
+4. Structure — `ink-2`
+5. Profile — `accent`
+6. Social — `accent`
+7. Game Page — `ink-2`
+8. Console Page — `gold`
+9. Achievement Page — `aqua`
+10. Backlog — `accent`
+11. Settings — `ink-2`
+12. Search — `accent`
+13. Navigation — `accent`
+14. Polish — `ink-3`
+15. User Page — `gold`
 
-Unknown sections fall back to gray `#8f98a0`.
+Unknown sections fall back to `ink-2`.
 
 ## Mobile
 

@@ -1,6 +1,6 @@
 # Profile Page
 
-**File:** `profile/app.js` (~3800 LOC)  
+**File:** `profile/app.js` (~2690 LOC)  
 **URL:** `/profile/` (own profile) · `/profile/?u=<username>` (visitor mode)  
 **Auth required:** Yes
 
@@ -8,7 +8,7 @@
 
 | Tab | Icon | URL param | Notes |
 |---|---|---|---|
-| Dex | BookMarked | `?tab=dex` | Default. Every played game as an entry in the dex (see below) |
+| Dex | BookMarked | `?tab=dex` | Default; also for visitors. Every played game as an entry in the dex (see below) |
 | Overview | User | `?tab=overview` | Last played, Recent unlocks, User stats, Game awards |
 | Recent | Clock | `?tab=recent` | Search over the library; the latest 15, or up to 50 matches |
 | Progress | BarChart2 | `?tab=progress` | Views + Mastered toggle, search, sort |
@@ -30,7 +30,7 @@ Cheevodex's centre: the player's cheevo codex. The dex is the book; each game in
 
 ## Identity rail (≥1024px, CHV-034)
 
-From 1024px the profile is two columns (`lg:grid-cols-[300px_minmax(0,1fr)]`, main `lg:max-w-[80rem]`): a sticky `.idrail` on the left (the player card over the last game's art: avatar, name + RA link, rank, last active, motto, Points / Achievements / Rank; then the dex counter; then the stat tiles with More stats; then Member since) and the tab bar + content on the right. The `.phead` header is `lg:hidden`, and the Overview's User stats block is `lg:hidden` (the rail has them).
+From 1024px the profile is two columns (`lg:grid-cols-[300px_minmax(0,1fr)]`, main `lg:max-w-[80rem]`): a sticky `.idrail` on the left (the player card over the last game's art: avatar, name + RA link, "Top x% of players", last active, motto, Points / Achievements / Site rank; then the dex counter; then the stat tiles with More stats; then Member since) and the tab bar + content on the right. The `.phead` header is `lg:hidden`, and the Overview's User stats block is `lg:hidden` (the rail has them).
 
 ## Overview
 
@@ -41,19 +41,20 @@ The header sits on top, then the tab bar; nothing between them. Overview is `gri
 - **User stats** (`.prail`): `StatTiles` (index lines, `.sledger`; two across in the rail, value over label, `STAT_LABELS` shortens labels, "of N" after a rank shown as small text); `statsRight` behind **More stats**.
 - **Game awards**: `CompletionsPanel` (`assets/completions.js`, `.cmp-*`) with `counts={false}`: no Mastered / Beaten counts (the Dex counter gives them, and counts a mastered game as beaten too, so a second count read as a contradiction), the newest award as a card with the game's screenshot behind, then the icons with a tiles / list switch (`cheevodex:awardsView`). Items link to the game page (`gameId` from the award's `awardData`, added in `transform.js`). Under the shelf, "All N in the Dex" (`.cmp-dex`, the panel's `footer`) opens the Dex on the Beaten filter.
 
-## Compare sheet
-
-`CompareModal` (a `useSheet` sheet) compares your progress with a friend's on the games you share: index lines for Shared, You ahead, Tied and them ahead; Sort chips (Biggest gap, Mine, Theirs, A–Z by the shown title); one `.cmpr` row per game (icon, title + tags, dex number, console) with your ring (blue) and theirs (aqua), gold when mastered, the mode icon, and the leader's side tinted.
-
 ## Game lists: list / tiles
 
-Recent and Progress render `GameListRow` (`.grow` in a `.glist`, two columns from md: icon, title, console + subset + tilde tags + mode icon, playtime · `shortAgo` last played ("18h ago"), the count beside a small `.dring` on the right, the screenshot faded in on the right, status colour on the left edge) or `GameTile`s in `.gtiles`, chosen with `ViewToggle` and remembered by `useGameView()` (`assets/game-view.js`, `cheevodex:gameView`). Rows and tiles link to the game page. `gameStatus(game)` gives the status colour (gold mastered, silver beaten, blue in progress, `line-2` not started). Tiles show the count beside a small ring (`.gtile-n`). Game art (`game.background`) is the in-game or title screenshot only, or none (`gameArt()` in `transform.js` skips RA's `000002.png` placeholder).
+Recent and Progress render `GameListRow` (`.grow` in a `.glist`, two columns from md: icon, the dex number and last played over the title (`.grow-over`), the title on up to two lines, console + subset + tilde tags + mode icon, playtime, the count beside a small `.dring` on the right, the screenshot faded in on the right, status colour on the left edge) or `GameTile`s in `.gtiles`, chosen with `ViewToggle` and remembered by `useGameView()` (`assets/game-view.js`, `cheevodex:gameView`). Rows and tiles link to the game page. `gameStatus(game)` gives the status colour (gold mastered, silver beaten, blue in progress, `line-2` not started). Tiles show the count beside a small ring (`.gtile-n`). Game art (`game.background`) is the in-game or title screenshot only, or none (`gameArt()` in `transform.js` skips RA's `000002.png` placeholder).
 
 Filters use Savepoint's shared filter styles (`.frow` / `.fchip` / `.fsep` / `.fbar` / `.fsearch` / `.fselect-w` + `.fselect` / `.crits` in `assets/ui.css`): Recent has `SearchField` + `ViewToggle`; Progress has `ProgressFilterBar` (view chips with counts, the Mastered toggle in All, search, sort select in All: Overall % or Last played, view toggle, and the view's rules as `.crit` chips). Search uses `fold()` (no accents or case).
 
 ## Header
 
-`.phead` (styles in `assets/ui.css`): the most recently played game's `background` blurred behind (`ArtBg` variant `art-header`), gold glow top-left and blue glow top-right, gold conic-ring avatar with status dot, name + RA link, rank and last active, motto; on the right (stacked on phones) a numbers strip (Points, Achievements, Site rank) and the `.pstatus` row counting mastered / beaten / in-progress games from `ALL_GAMES`. No art → plain charcoal.
+`.phead` (styles in `assets/ui.css`): the most recently played game's `background` blurred behind (`ArtBg` variant `art-header`), gold glow top-left and blue glow top-right, gold conic-ring avatar with status dot, name + RA link, "Top x% of players" and last active, motto; on the right (stacked on phones) a numbers strip (Points, Achievements, Site rank), the `DexCounter` and Member since. The rank is only in the strip. No art → plain charcoal.
+
+## Errors
+
+- The whole profile (`error`), the Backlog (`backlogError`; Try again starts from an empty list) and an Activity tab with nothing to show use `ErrorState`.
+- When only some unlocks loaded (`achievementsError`), Stats and Activity keep what they have under an `ErrorNotice`, so the numbers are never quietly too low.
 
 ## Mount Sequence
 
@@ -63,16 +64,14 @@ Filters use Savepoint's shared filter styles (`.frow` / `.fchip` / `.fsep` / `.f
 2. `API_GetUserSummary?g=20&a=5` → `userSummary`, `recentlyPlayedGames`, `mostRecentGame`, `mostRecentAchievement`
 3. `API_GetUserCompletionProgress` (auto-paginated, 500/page) → `gameAwardsAndProgress`
 4. `API_GetUserAwards` → `pageAwards`
-5. `API_GetAchievementsEarnedBetween` (last 182 days) → pre-populates chunk 0 + computes `points7Days`/`points30Days`
+5. `API_GetAchievementsEarnedBetween` (last 182 days) → computes `points7Days`/`points30Days`; also returned as `firstChunkAchievements` (the palette reads it from the session cache)
 
 ## Lazy Loads
 
 | Trigger | Fetch | State updated |
 |---|---|---|
-| Backlog tab opens (first time) | `getBacklog()` from IDB, then `fetchBacklog()` | `backlogData` |
-| Activity tab scroll (sentinel ref) | `fetchAchievementsChunk(u, k, idx)` idx 1–3 | `achievementChunks` |
-| Stats tab opens (first time) | `loadAchievements()` — same call the Activity tab makes, shared state | `achievements` |
-| Game modal opens (achievements not yet loaded) | `fetchGameDetails(u, k, gameId)` | `gamesData.detailedGameProgress[gameId]` |
+| Backlog tab opens (first time) | `getBacklog()` from IDB: shown whatever its age, **Refresh** forces a new one. Nothing saved: `fetchBacklog()`, page by page | `backlogData`, `backlogTs` |
+| Activity or Stats opens, or Overview at ≥1024px (first time, own profile) | `loadAchievements()` → `fetchAllAchievements()`: the last 12 months in two halves, the first shown as soon as it arrives | `achievements` |
 
 ## Activity tab
 
@@ -126,7 +125,7 @@ The `Mastered` toggle and the sort only render under `all`; the buckets exclude 
 ## Stats Tab
 
 `StatsTab` — own profile only. Reuses `ALL_GAMES`, `PROFILE_DATA.gameAwards` and `heatmapData`
-from the mount fetch, plus the achievement chunks it shares with the Activity tab. No extra
+from the mount fetch, plus the `achievements` it shares with the Activity tab. No extra
 API surface.
 
 ### Props
@@ -156,7 +155,7 @@ lengths stay exact across DST boundaries.
 - **Point acquisition** (`PointAcquisitionChart`) — points per **week** as columns with a 4-week
   trailing mean as a 2px line overlay. ~52 columns over the loaded window; weeks start Monday and
   quiet weeks are filled so the axis is real time. Too many columns to label individually, so the
-  x-axis ticks the first week of each month. **Both series are points-per-month and share one axis.**
+  x-axis ticks the first week of each month; January shows the year instead, and a label that would run into the next is left out. **Both series are points per week and share one axis.**
   A cumulative line here would need a second y-scale; dual-axis plots invent a correlation that
   isn't in the data, so the trend is a rolling mean instead. The oldest bucket is dropped because
   the 364-day fetch window clips it. The line starts at the fourth retained week, where a true
@@ -177,7 +176,7 @@ lengths stay exact across DST boundaries.
   `requestAnimationFrame` trick as the heatmap).
 - **Consoles** (`StackedBarRow`) — **everything is counted in games.** Bar length is games played
   on that console (relative to the console with the most), split into **1–3 segments** ordered
-  **in progress (`#66c0f4`) → beaten (silver `#b8c4ce`) → mastered (gold)**. Mastered wins over
+  **in progress (`accent`) → beaten (`silver`) → mastered (`gold`)**. Mastered wins over
   beaten, so a game is never counted twice. The mastered/beaten counts printed beside the bar are
   the same numbers the segments encode.
 
@@ -186,7 +185,7 @@ lengths stay exact across DST boundaries.
   mastered game, so a mastered-first order left nine bars starting on a different colour and
   nothing comparable at the baseline — every row has in-progress games, so blue anchors all of
   them. Left-to-right then reads as the progression, gold terminating the bar, matching the
-  blue-to-gold progress bars elsewhere in the app. **The legend follows the segment order**; if one
+  blue-to-gold rings elsewhere in the app. **The legend follows the segment order**; if one
   changes, change the other.
 
   Segments were briefly weighted by *achievements earned in* mastered/beaten games, which was
@@ -203,17 +202,17 @@ lengths stay exact across DST boundaries.
 
   | Band | Colour |
   |---|---|
-  | Common | `#8f98a0` grey |
-  | Uncommon | `#66c0f4` blue — the app's bar blue exactly |
-  | Rare | `#e8813c` orange |
-  | Very rare | `#f5e08f` pale yellow |
-  | Ultra rare | `#c94040` deep red |
+  | Common | `ink-2` grey |
+  | Uncommon | `accent` blue — the app's own blue |
+  | Rare | `rare` orange |
+  | Very rare | `very-rare` pale yellow |
+  | Ultra rare | `ultra-rare` deep red |
 
   The three warm tiers are hue-wheel neighbours, so they are separated by **lightness**, not hue.
   At comparable saturation they measure ΔE 8–11 against each other and collapse entirely under
   red-green CVD; spread across lightness they clear it (CVD ΔE 12.4 deutan, contrast all ≥ 3:1).
-  The shades are also pulled away from meanings the app already owns — `#f5e08f` is far from the
-  `#e5b143` gold that means *mastered*, and `#c94040` is far from the `#ff6b6b` that means *error*.
+  The shades are also pulled away from meanings the app already owns — `very-rare` is far from the
+  `gold` that means *mastered*, and `ultra-rare` is far from the `hc` / `danger` red that means *error*.
 
   Nothing in this palette encodes the order; the labels, counts and percentages do. The one
   sub-floor pair is grey↔blue at ΔE 13.9; the Consoles card has a similar close pair (silver↔blue)
@@ -222,59 +221,43 @@ lengths stay exact across DST boundaries.
 Charts are hand-rolled divs (plus one stretched SVG for the trend line) — no chart library,
 consistent with the heatmap.
 
-Chart palettes are checked with the `dataviz` skill's `scripts/validate_palette.js` against the
-`#1b2838` card surface before shipping. The award segments use the repo's status colors unchanged;
-silver `#b8c4ce`↔`#66c0f4` is a close pair (ΔE2000 15.5, not yet re-run through the validator), so every segment carries its own
-count and icon as secondary encoding — see `docs/rules.md`. The app's `#66c0f4` / `#e5b143` accents sit outside the
-validator's dark lightness band but pass CVD separation, normal-vision separation and contrast by
-wide margins; they are kept for design-system consistency. Ordered scales must use the validated
-single-hue ramp rather than a set of accent hues.
+Chart palettes are checked with the `dataviz` skill's palette validator. The ΔE and contrast figures
+above were measured on the earlier blue-grey palette; `accent`, `gold`, `silver`, `ink-2` and the card
+surface have changed since, so run it again before relying on a number. The award segments use the
+repo's status colors unchanged; silver↔`accent` is a close pair, so every segment carries its own count
+and icon as secondary encoding — see `docs/rules.md`. Ordered scales must use the validated single-hue
+ramp rather than a set of accent hues.
 
 ## Heatmap
 
-Computed via `useMemo` from `achievementChunks`. Format: `{ "YYYY-MM-DD": { count, points } }`. No separate file.
+Computed via `useMemo` from `achievements` (days in the viewer's timezone). Format: `{ "YYYY-MM-DD": { count, points } }`. No separate file.
 
 ## Game Achievement Modal
 
-> Rendered as a sheet (`useSheet` from `assets/sheet.js`: bottom sheet below md, dialog from md; drag/backdrop/✕/Escape close) with the game art blurred behind its header. **Nothing calls `openGameDetails` today** — game cards and tiles link to the game page — so the modal is currently unreachable.
-
-`openGameDetails(game)` flow:
-1. `setSelectedGame(game)` immediately — modal opens with shimmer
-2. If `game.achievements` is empty → fetch `API_GetGameInfoAndUserProgress`
-3. Update `gamesData.detailedGameProgress[gameId]` → `rawData` memo recomputes → `transformData` re-runs → modal receives enriched game via `ALL_GAMES.find(g => g.id === selectedGame.id)`
-4. `loadingGameDetailId === selectedGame.id` controls shimmer skeleton
-
-## Compare Modal
-
-- Shows side-by-side completion progress between the authed user and another user.
-- Rendered as a sheet (`sheet-panel wide`): bottom sheet on phones covering the nav, centred dialog from md; closes by dragging the header down, backdrop, ✕ or Escape.
-- Leading side (higher %) gets an `accent`-tinted highlight on a 120×py-2.5 cell; trailing side is transparent.
-- Divider between cells: `w-px self-stretch bg-line`.
+A sheet (`useSheet`) with one game's achievements, filled by `openGameDetails(game)` → `fetchGameDetails()` → `gamesData.detailedGameProgress[gameId]`. **Nothing calls `openGameDetails` today**: cards, rows and tiles link to the game page, so it is unreachable.
 
 ## Visitor Mode
 
 Triggered by `?u=<username>` query param. `isVisitorMode = !!targetUser`.
 
 - `fetchProfile(creds.username, creds.apiKey, targetUser)` fetches the target user's data.
-- Valid tabs restricted to `['overview', 'recent', 'progress']` — backlog, activity and stats are disabled.
-- Topbar breadcrumb shows visited username instead of "Log out" button.
-- `document.title` updates to the visited user's username.
+- Valid tabs are `dex`, `overview`, `recent` and `progress`; activity, backlog and stats are your own only.
+- The Topbar's last crumb is the visited username.
+- Links to games carry `&compare=<username>` (`compareParam`), so the game page opens comparing you with them.
 
-Link to visitor mode: `./profile/?u=<username>` (from within the app) or `../profile/?u=<username>` (from other pages).
+Link to visitor mode: `../profile/?u=<username>`.
 
-## Topbar
-
-Right side: **Log out** button (own profile) or username breadcrumb (visitor mode).
+Comparing whole libraries is on the Social page (`CompareModal`, `docs/pages/social.md`).
 
 ## Mobile
 
 ### Tab bar
 
-The same sticky `TabBar` as desktop, pinned under the status bar (`top: env(safe-area-inset-top)`); swipe between tabs with `useSwipeTabs`. There is no floating pill and the header shows on every tab.
+The same sticky `TabBar` as desktop, pinned under the status bar (`--topbar`); swipe between tabs with `useSwipeTabs`. There is no floating pill and the header shows on every tab.
 
 ### Bottom nav
 
-`assets/mobile-nav.js` links pages: Profile, Search, Consoles, Social (`social/`), Menu (Changelog, refresh, purge, debug, log out). From md the same four pages are links in the top bar (`PageLinks` in `assets/ui.js`).
+`assets/mobile-nav.js`: Profile, Social, Consoles, Menu, and the blue Search tile (`docs/architecture.md`, Mobile Nav). From md the pages are links in the top bar (`PageLinks` in `assets/ui.js`).
 
 ### User stats
 

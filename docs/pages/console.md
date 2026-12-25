@@ -27,14 +27,18 @@ One console at a time, 1 s apart (RA's rate limit), through `fetchConsoleGames(�
 One frame for both views, so moving between All consoles and a console only changes its contents:
 
 1. **Crumb row**: Consoles › **All consoles** or the console's name, a picker (All consoles, then every console with its count; closes on an outside tap or Escape). On desktop the rail does the switching once you are in a console or a search; on the main view, which has no rail, the picker works there too
-2. **Title row**: an icon box (the stacked icon for All consoles, the console's icon), the name, a subline (games · consoles saved, or games · with sets / the load state), one button on the right (Load every console / Load the other N / Refresh all; a console: Refresh)
+2. **Title row**: an icon box (the stacked icon for All consoles, the console's icon), the name, for a console a subline (games · with sets, or the load state; All consoles has none, the ring panel says it), one button on the right (Load every console / Load the other N / Refresh all; a console: Refresh)
 3. **Ring panel**: All consoles: the share of consoles saved, Consoles saved and Games saved; a console: your coverage (sets played of the sets with achievements, Mastered; `–` until it is known)
 
 The title row and panel fade when the view changes (`key` on the console).
 
+## Errors
+
+If the console list or the saved catalog cannot be read, the page shows `ErrorState` with the stored error. One console failing only marks its own card.
+
 ## Views
 
-- **Main view** (`?id` absent, no query): the header, the search field, Group by Maker / Generation, then the console **cards** in groups: icon, name, state line (count, games so far, Waiting its turn, Not saved, Didn't load) and an action at the card's right edge (`CardAction`: a download button when not saved, retry when failed, a spinner, a clock)
+- **Main view** (`?id` absent, no query): the header, the search field, Group by Maker / Generation, then the console **cards** in groups: icon, name (up to two lines; may break after a slash), state line (count, games so far, Waiting its turn, Not saved, Didn't load) and an action at the card's right edge (`CardAction`: a download button when not saved, retry when failed, a spinner, a clock)
 - **A console** (`?id=`): the header, the search scoped to it, the Achievements chips, its games
 - **Search** (a query, from either view): matches over every saved game (main view, each row naming its console, the count saying "in N of M consoles" while some aren't saved) or only the open console's
 - **Rail** (md and up, in a console or a search): All consoles (games saved) and every console by group with its count or state, the open one marked; it scrolls the open one into view. Phones: the cards and the picker instead

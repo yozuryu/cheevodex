@@ -10,8 +10,8 @@
 2. User submits username + API key.
 3. Call `validateCredentials(u, k)`.
    - Success → `localStorage.setItem('raCredentials', JSON.stringify({ username, apiKey }))` → redirect to `./profile/`
-   - `AUTH_ERROR` → show "Invalid username or API key" message
-   - Other error → show "Could not connect" message
+   - `AUTH_ERROR` → "Invalid username or API key. Please check your credentials and try again."
+   - Anything else (after the API client's one retry) → "Could not connect to RetroAchievements. Check your connection and try again."
 4. Show spinner while `checking` (initial auth check) or `loading` (form submit).
 
 ## Credentials Storage
@@ -28,7 +28,7 @@ Users find their API key at [retroachievements.org/settings](https://retroachiev
 
 ## Mobile
 
-Centered column layout at all sizes — no layout switch at `md`. The form is `max-w-md mx-auto` and fills the viewport on mobile with `px-4 py-12`.
+Centered column layout at all sizes — no layout switch at `md`. The form is `max-w-sm` and fills the viewport on mobile with `px-4 py-12`.
 
 No bottom nav on the login page (no `mobile-nav.js` injected — it's at the root, not inside a page directory).
 
