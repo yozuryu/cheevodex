@@ -33,12 +33,14 @@ export function PvField({ got, total, line2 }) {
     h('div', null, text), h('div', { className: 'lit', 'aria-hidden': true }, text));
 }
 
-// What's picked on a board or the dex wall, pinned above the bottom bar; opens its page
-export function PvDock({ href, img, dim, title, text, meta }) {
+// What you picked on a board or the dex wall: a slim row above the bottom bar, like the app's other rows; opens its page.
+// p: how far a game is, as a line along its foot
+export function PvDock({ href, img, dim, title, text, meta, p }) {
   return h('a', { href, className: 'pv-dock', 'aria-live': 'polite' },
     h('img', { src: img, alt: '', className: dim ? 'dim' : '' }),
     h('span', { className: 'pv-dock-t' }, h('b', null, title), text ? h('span', null, text) : null, h('small', null, meta)),
-    h('span', { className: 'pv-dock-go' }, h(ChevronRight, { size: 20 })));
+    h(ChevronRight, { size: 20, className: 'pv-dock-go' }),
+    p != null ? h('u', { 'aria-hidden': true }, h('i', { className: p >= 100 ? 'mas' : '', style: { width: `${p}%` } })) : null);
 }
 
 // While a page loads: the same shapes, shimmering

@@ -77,7 +77,7 @@ Filters use Savepoint's shared filter styles (`.frow` / `.fchip` / `.fsep` / `.f
 
 ### ActivityTab
 
-Savepoint's timeline from `assets/activity-ui.js` (styles: the "Activity timelines" block in `assets/ui.css`): `ActivitySummary` — the dex entries that moved: the page passes rows (`moved` in ActivityTab: games with unlocks in the last 14 days, from `achievements` joined to `games`/`ALL_GAMES`; before = unlocked now − unlocks in the window) drawn as a two-tone `.dring` (`--b` before %, dim; `--p` now %) around the game icon, dex number, console, +N and before → now; three shown, "N more entries" for the rest. Its toggle (remembered as `cheevodex:activitySummary`, open from md) opens past-year index lines, current / best streak, and the year heatmap), sticky `DayHead`s under the tab bar (`.tl-tabs`), and one `MyRun` per run of unlocks in one game: the shared `RunStrip` (icon, title with Subset / tilde tags, subset name, mode icon, console, time range; +N and points in gold; the run's edge and a faint wash in its mode colour, gold hardcore / grey softcore) over the full `unlockRow`s; runs over 5 fold after 4. Picking a day in the heatmap filters the timeline. Dates and times use `assets/time.js` (viewer's timezone).
+Savepoint's timeline from `assets/activity-ui.js` (styles: the "Activity timelines" block in `assets/ui.css`): `ActivitySummary` — the dex entries that moved: the page passes rows (`moved` in ActivityTab: games with unlocks in the last 14 days, from `achievements` joined to `games`/`ALL_GAMES`; before = unlocked now − unlocks in the window) drawn as a two-tone `.dring` (`--b` before %, dim; `--p` now %) around the game icon, dex number, console, +N and before → now; three shown, "N more entries" for the rest. Its toggle (remembered as `cheevodex:activitySummary`, open from md) opens past-year index lines, current / best streak, and the year heatmap), sticky `DayHead`s under the tab bar (`.tl-tabs`), and one `MyRun` per run of unlocks in one game: the shared `RunStrip` (icon, title with Subset / tilde tags, subset name, mode icon, console, time range; +N and points in gold; the run's edge and a faint wash in its mode colour, gold hardcore / grey softcore) over the full `unlockRow`s; runs over 5 fold after 4. Picking a day in the heatmap filters the timeline. The preview build lays the same data out as the year's wall of days first (`.pv-heat`: one Tab stop, arrow keys walk the days with unlocks), then Last 14 days beside every unlock, with runs over 5 as boards of badges. Dates and times use `assets/time.js` (viewer's timezone).
 
 ## `rawData` Memo
 
@@ -137,6 +137,8 @@ API surface.
 | `games` | `ALL_GAMES` |
 | `gameAwards` | `PROFILE_DATA.gameAwards` (needs the raw `awardedAt` field added in `transform.js`) |
 | `heatmapData` | the same memo the Activity tab uses |
+
+In the preview build the tab renders `PvStats` from the same memos: points in the year over a taller `PointAcquisitionChart`, three `PvMeter`s (streak against the longest, active days against 90, this month against the median month), consoles as bars that are the rows themselves, finished games by date instead of the mastery timeline, and rarity as one strip.
 
 ### Streaks and pace (`StatLine`, index lines in `.stat-lines`, two columns from md)
 
@@ -230,7 +232,7 @@ ramp rather than a set of accent hues.
 
 ## Heatmap
 
-Computed via `useMemo` from `achievements` (days in the viewer's timezone). Format: `{ "YYYY-MM-DD": { count, points } }`. No separate file.
+The grid starts on the Monday on or before 364 days ago, so each row is one weekday. Computed via `useMemo` from `achievements` (days in the viewer's timezone). Format: `{ "YYYY-MM-DD": { count, points } }`. No separate file.
 
 ## Game Achievement Modal
 

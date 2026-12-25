@@ -278,7 +278,7 @@ const DexEntry = ({ game }) => {
 // Tapping a tile shows it in the dock, tapping it again opens it. The list view keeps the cards with their names
 const PvDex = ({ games, shown, counts, filter, onFilter, search, setSearch, consoles, consoleName, setConsoleName, sort, setSort, volumes, wall, setWall, tools, setTools, pick, setPick }) => {
   const total = dexCounts(games);
-  const sel = shown.find(g => g.id === pick) || shown[0];
+  const sel = shown.find(g => g.id === pick);   // nothing is picked, and no dock shows, until you tap a tile
   const name = g => g.baseTitle || g.title;
   const href = g => `../game/?id=${g.id}${compareParam}`;
   const tile = g => {
@@ -344,7 +344,8 @@ const PvDex = ({ games, shown, counts, filter, onFilter, search, setSearch, cons
         : grid(shown)}
       {wall && sel && (
         <PvDock href={href(sel)} img={sel.icon} title={name(sel)} text={[sel.isSubset && sel.subsetName, sel.console].filter(Boolean).join(', ')}
-          meta={sel.achievementsTotal > 0 ? `${sel.achievementsUnlocked} of ${sel.achievementsTotal}, ${pctOf(sel.achievementsUnlocked, sel.achievementsTotal)}%` : 'No achievements yet'} />
+          p={sel.achievementsTotal > 0 ? pctOf(sel.achievementsUnlocked, sel.achievementsTotal) : null}
+          meta={sel.achievementsTotal > 0 ? `${sel.achievementsUnlocked} of ${sel.achievementsTotal}` : 'No achievements yet'} />
       )}
     </div>
   );
@@ -902,13 +903,21 @@ const MyRun = ({ session, unlockRow, runTitle }) => {
   const achs = useMemo(() => [...session.achievements].sort((a, b) => b.date.localeCompare(a.date)), [session]);
   const mode = runMode(achs);
   const folded = achs.length > 5 && !open;
+  // Preview build: a long run is a board of its badges (a row of six on phones, twelve from md); its last cell opens the rows
+  const pvShown = achs.length < 12 ? 5 : 11;
   const shown = folded ? achs.slice(0, 4) : achs;
   return (
     <div className={`frun mine ${mode}`}>
       <RunStrip href={`../game/?id=${session.gameId}`} gameId={session.gameId} gameTitle={session.gameTitle} icon={session.gameIcon}
         consoleName={session.consoleName} achs={achs} mode={mode} runTitle={runTitle} />
-      <div className="frun-rows">{shown.map(unlockRow)}</div>
-      {achs.length > 5 && (
+      {PREVIEW && achs.length > 5 && (
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="frun-b" aria-label={open ? 'Hide the unlocks' : `Show the ${achs.length} unlocks`}>
+          {achs.slice(0, pvShown).map((a, i) => <img key={`${a.achievementId}-${i}`} src={`${MEDIA_URL}/Badge/${a.badgeName}.png`} alt="" title={a.title} loading="lazy" />)}
+          <span className="frun-end">{`+${achs.length - pvShown}`}<ChevronDown size={18} className={open ? 'rotate-180' : ''} /></span>
+        </button>
+      )}
+      {!(PREVIEW && folded) && <div className="frun-rows">{shown.map(unlockRow)}</div>}
+      {achs.length > 5 && !PREVIEW && (
         <button type="button" className="tmore" onClick={() => setOpen(o => !o)}>
           {open ? 'Show less' : `Show ${achs.length - 4} more`}
           <ChevronDown size={12} className={open ? 'rotate-180' : ''} />
@@ -951,11 +960,12 @@ const ActivityTab = ({ achievements, refTime, heatmapData, games = [], loadingMo
 
   const maxPoints = useMemo(() => Math.max(1, ...Object.values(heatmapData).map(d => d.points || 0)), [heatmapData]);
 
-  // Build 365-day grid ending on ref date
+  // Build the past year's grid, ending on the ref date. It starts on a Monday, so each row is the weekday its label says
   const refDate = refTime ? new Date(refTime) : new Date();
   const days = useMemo(() => {
-    const arr = [];
-    for (let i = 364; i >= 0; i--) {
+    const arr = [], first = new Date(refDate);
+    first.setDate(first.getDate() - 364);
+    for (let i = 364 + (first.getDay() + 6) % 7; i >= 0; i--) {
       const d = new Date(refDate);
       d.setDate(d.getDate() - i);
       const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -1083,6 +1093,82 @@ const ActivityTab = ({ achievements, refTime, heatmapData, games = [], loadingMo
     const p = parseTitle(gameTitle);
     return { p, node: <><span className="truncate">{p.baseTitle}</span>{p.isSubset && <span className="subset-tag">Subset</span>}{!p.isSubset && renderTildeTags(p.tags)}</> };
   };
+
+  // ── Preview build: the year as one wall of days, the games that moved, then every unlock ──
+  const activeDays = useMemo(() => days.filter(d => heatmapData[d.key]).map(d => d.key), [days, heatmapData]);
+  if (PREVIEW) {
+    const longDay = key => fmtDayKey(key, { day: 'numeric', month: 'short', year: 'numeric' });
+    const span = key => fmtDayKey(key, { day: 'numeric', month: 'short' });
+    const dayN = n => `${n} day${n !== 1 ? 's' : ''}`;
+    const focusDay = selectedDay ?? activeDays[activeDays.length - 1];
+    // One stop for Tab; the arrows walk the days with unlocks
+    const onDayKey = e => {
+      const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const next = activeDays[activeDays.indexOf(e.target.dataset.day) + step];
+      if (next) heatmapScrollRef.current.querySelector(`[data-day="${next}"]`)?.focus();
+    };
+    const yearText = year.total.toLocaleString();
+    return (
+      <div className="pv-full anim-fade tl-tabs">
+        <div className="pv-dexh">
+          <b className={yearText.length > 4 ? 'long' : ''}>{yearText}</b>
+          <p>unlocks in a year<br /><span className="text-gold">{yearPts.toLocaleString()} points</span></p>
+        </div>
+        <div className="pv-heat" ref={heatmapScrollRef} onKeyDown={onDayKey} role="group" aria-label="Unlocks per day, the past year">
+          <div className="wd" aria-hidden="true"><span />{['Mon', '', 'Wed', '', 'Fri', '', 'Sun'].map((l, i) => <em key={i}>{l}</em>)}</div>
+          {weeks.map((week, wi) => (
+            <div key={wi}>
+              <span>{monthLabels.find(m => m.wi === wi)?.label}</span>
+              {week.map(({ key }) => heatmapData[key]
+                ? <button key={key} type="button" data-day={key} tabIndex={key === focusDay ? 0 : -1} aria-pressed={selectedDay === key} title={describeDay(key)}
+                    aria-label={`${longDay(key)}, ${heatmapData[key].count} unlocks, ${heatmapData[key].points} points`}
+                    className={selectedDay === key ? 'on' : ''} style={{ background: getColor(key) }} onClick={() => setSelectedDay(selectedDay === key ? null : key)} />
+                : <i key={key} title={key} />)}
+            </div>
+          ))}
+        </div>
+        <p className="pv-cap">{streak.current > 0 ? `${dayN(streak.current)} in a row right now.` : 'No streak right now.'}
+          <span>{streak.longestStart && ` Your best is ${dayN(streak.longest)}, ${span(streak.longestStart)} to ${span(streak.longestEnd)}.`}{year.best && ` Busiest day: ${year.best.count} unlocks on ${longDay(year.best.key)}.`} Pick a day to see it.</span></p>
+
+        <div className="pv-act">
+          <section className="mv">
+            <h2 className="pv-h">Last 14 days{moved.length > 0 && <span>{movedTotals.n} unlock{movedTotals.n !== 1 ? 's' : ''}, {movedTotals.pts} points</span>}</h2>
+            {moved.length === 0 && <p className="pv-note">Nothing in the last 14 days.{achievements[0] && ` Your last unlock was on ${longDay(dayKey(achievements[0].date))}.`}</p>}
+            {(movedAll ? moved : moved.slice(0, 4)).map(m => {
+              const p = parseTitle(m.gameTitle), pct = v => m.total ? v / m.total * 100 : 0, mastered = m.total > 0 && m.now >= m.total;
+              return (
+                <a key={m.gameId} href={`../game/?id=${m.gameId}`} className="pv-mv">
+                  <img src={getMediaUrl(m.gameIcon)} alt="" loading="lazy" />
+                  <span className="min-w-0"><b>{p.baseTitle}</b><span>{[p.isSubset && p.subsetName, m.consoleName].filter(Boolean).join(', ')}</span>
+                    {m.total > 0 && <span className="n">{mastered ? 'Mastered' : `${m.before} to ${m.now} of ${m.total}`}</span>}</span>
+                  <em className={mastered ? 'text-gold' : ''}>+{m.n}</em>
+                  {m.total > 0 && <u aria-hidden="true"><i style={{ width: `${pct(m.now)}%` }} className={mastered ? 'mas' : ''} /><i style={{ width: `${pct(m.before)}%` }} className="was" /></u>}
+                </a>
+              );
+            })}
+            {moved.length > 4 && <button type="button" onClick={() => setMovedAll(o => !o)} className="pv-moreb">{movedAll ? 'Show fewer' : `Show ${moved.length - 4} more`}</button>}
+          </section>
+
+          <section className="un">
+            <h2 className="pv-h">{selectedDay ? longDay(selectedDay) : 'Every unlock'}{selectedDay && <button type="button" onClick={() => setSelectedDay(null)} className="fchip on">Show all days</button>}</h2>
+            {timelineGroups.length === 0
+              ? <p className="pv-note">{selectedDay ? (loadingMore ? 'Still loading this day.' : 'No achievements on this day.') : 'Nothing unlocked in the last year.'}</p>
+              : timelineGroups.slice(0, visibleSessionCount).map(({ day, dayPts, achCount, sessions }) => (
+                <section key={day}>
+                  <DayHead day={day}>{achCount} unlock{achCount !== 1 ? 's' : ''}, <span className="text-gold">{dayPts} points</span></DayHead>
+                  {sessions.map(session => <MyRun key={`${session.gameId}-${session.startTime}`} session={session} unlockRow={unlockRow} runTitle={runTitle} />)}
+                </section>
+              ))}
+            {timelineGroups.length > visibleSessionCount && <button type="button" onClick={() => setVisibleSessionCount(n => n + 100)} className="pv-moreb">Show more days</button>}
+            {!selectedDay && (loadingMore ? <div className="shimmer h-[160px] mt-2" />
+              : allLoaded && achievements.length > 0 && <p className="pv-note">That's the whole year.</p>)}
+          </section>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -1374,14 +1460,14 @@ const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
 // Both series are points-per-week, so they share one axis — a cumulative line
 // here would need a second y-scale, which invents a correlation that isn't
 // in the data.
-const PointAcquisitionChart = ({ data }) => {
+const PointAcquisitionChart = ({ data, height = 132 }) => {
   const [hover, setHover] = useState(null);
 
   if (!data) return <div className="text-[11px] text-ink-3 py-3 text-center">Not enough history yet.</div>;
 
   const { weeks, max } = data;
   const axisMax  = niceMax(max);
-  const PLOT_H   = 132;
+  const PLOT_H   = height;   // the preview build draws it taller
   const peakIdx  = weeks.reduce((best, w, i) => w.points > weeks[best].points ? i : best, 0);
   const trendPts = weeks
     .map((w, i) => w.trend === null ? null
@@ -1399,7 +1485,7 @@ const PointAcquisitionChart = ({ data }) => {
           <div key={f} className="absolute left-0 right-0 flex items-center pointer-events-none"
             style={{ bottom: `${f * 100}%`, height: '1px' }}>
             <span className="w-full" style={{ height: '1px', background: f === 0 ? 'var(--line)' : 'var(--line-soft)' }} />
-            <span className="absolute right-0 -top-[9px] text-[11px] text-ink-3 tabular-nums bg-box pl-1">
+            <span className="absolute right-0 -top-[9px] text-[11px] text-ink-3 tabular-nums bg-box pl-1 pc-y">
               {f === 0 ? '' : Math.round(axisMax * f).toLocaleString()}
             </span>
           </div>
@@ -1421,7 +1507,7 @@ const PointAcquisitionChart = ({ data }) => {
                 height: `${Math.max((w.points / axisMax) * 100, w.points > 0 ? 1.5 : 0)}%`,
                 background: 'var(--accent)',
                 opacity: hover === null || hover === i ? 1 : 0.4,
-                borderRadius: '3px 3px 0 0',
+                borderRadius: PREVIEW ? 0 : '3px 3px 0 0',
                 transition: 'opacity 0.12s',
               }} />
             </div>
@@ -1543,6 +1629,79 @@ const StackedBarRow = ({ label, segments, total, max, mastered, beaten }) => {
         )}
         <span className="text-ink-2">{total.toLocaleString()}</span>
       </span>
+    </div>
+  );
+};
+
+// ── Stats, preview build ──
+// A number against what it is measured by: the block fills that far. Its text is drawn twice, like PvField's
+const PvMeter = ({ n, max, text, sub }) => {
+  const p = max > 0 ? Math.min(100, n / max * 100) : 0;
+  const body = <><b>{n.toLocaleString()}</b><p>{text}<span>{sub}</span></p></>;
+  return <div className={`pv-field pv-met ${p >= 100 ? 'full' : p < 50 ? 'low' : ''}`} style={{ '--p': `${p}%` }}><div>{body}</div><div className="lit" aria-hidden="true">{body}</div></div>;
+};
+
+// One console: the row itself is the bar, as long as the games played there
+const PvBar = ({ label, end, segments, max }) => {
+  const total = segments.reduce((t, x) => t + x.value, 0), text = <><b>{label}</b><span>{end}</span></>;
+  return (
+    <div className="pv-brow" style={{ '--p': `${total / max * 100}%` }}>
+      <div className="fill" aria-hidden="true">{segments.filter(x => x.value > 0).map(x => <i key={x.key} style={{ flex: x.value, background: x.color }} />)}</div>
+      <div>{text}</div><div className="lit" aria-hidden="true">{text}</div>
+    </div>
+  );
+};
+
+const PvStats = ({ total, achLoading, streaks, pace, acquisition, timeline, awards, consoles, rarity }) => {
+  const [allDone, setAllDone] = useState(false);
+  const done = [...awards].filter(a => a.awardedAt).sort((a, b) => raDateMs(b.awardedAt) - raDateMs(a.awardedAt));
+  const best = acquisition ? Math.max(...acquisition.weeks.map(w => w.points)) : 0;
+  const dayN = n => `${n} day${n !== 1 ? 's' : ''}`;
+  const month = new Date().toLocaleDateString('en-GB', { month: 'long' });
+  const text = total.toLocaleString();
+  return (
+    <div className="pv-full">
+      <div className="pv-dexh">
+        <b className={text.length > 4 ? 'long' : ''}>{text}</b>
+        <p>points in a year<br /><span className="text-ink-2">{achLoading ? 'still loading' : best > 0 ? `best week ${best.toLocaleString()}` : 'no unlocks yet'}</span></p>
+      </div>
+      <div className="pv-chart">{achLoading && !acquisition ? <div className="shimmer h-[220px]" /> : <PointAcquisitionChart data={acquisition} height={220} />}</div>
+      <div className="pv-mets">
+        <PvMeter n={streaks.current} max={streaks.longest} text={streaks.current === 1 ? 'day in a row' : 'days in a row'} sub={`best this year: ${dayN(streaks.longest)}`} />
+        <PvMeter n={streaks.active90} max={90} text="days with an unlock" sub="of the last 90" />
+        <PvMeter n={pace.currentPts} max={pace.median} text={`points in ${month}`} sub={pace.median > 0 ? `a usual month: ${pace.median.toLocaleString()}` : 'nothing to compare with yet'} />
+      </div>
+      <div className="pv-st2">
+        <section>
+          <h2 className="pv-h">Consoles<span>{consoles.total} played</span></h2>
+          {consoles.list.length === 0 ? <p className="pv-note">No achievements unlocked yet.</p> : <>
+            {consoles.list.map(c => (
+              <PvBar key={c.name} label={c.name} max={consoles.max} end={[`${c.games} game${c.games !== 1 ? 's' : ''}`, c.beaten && `${c.beaten} beaten`, c.mastered && `${c.mastered} mastered`].filter(Boolean).join(', ')}
+                segments={[{ key: 'o', value: c.inProgress, color: AWARD_SEGMENTS.other }, { key: 'b', value: c.beaten, color: AWARD_SEGMENTS.beaten }, { key: 'm', value: c.mastered, color: AWARD_SEGMENTS.mastered }]} />
+            ))}
+            <p className="pv-key"><span><i className="bg-accent" />Started</span><span><i className="bg-silver" />Beaten</span><span><i className="bg-gold" />Mastered</span></p>
+          </>}
+        </section>
+        <section>
+          <h2 className="pv-h">Finished games{done.length > 0 && <span>{timeline.totalMastered} mastered, {timeline.totalBeaten} beaten</span>}</h2>
+          {done.length === 0 ? <p className="pv-note">No game beaten or mastered yet.</p> : (
+            <div className="pv-fin">
+              {(allDone ? done : done.slice(0, 16)).map(a => {
+                const mas = a.type === 'Mastery/Completion', when = new Date(raDateMs(a.awardedAt)).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+                return <a key={`${a.gameId ?? a.id}-${a.type}`} href={a.gameId ? `../game/?id=${a.gameId}` : undefined} title={a.title} aria-label={`${a.title}, ${mas ? 'mastered' : 'beaten'} ${when}`} className={mas ? 'mas' : ''}>
+                  <img src={a.icon} alt="" loading="lazy" /><span>{when}</span></a>;
+              })}
+            </div>
+          )}
+          {done.length > 16 && <button type="button" onClick={() => setAllDone(o => !o)} className="pv-moreb">{allDone ? 'Show fewer' : `Show ${done.length - 16} more`}</button>}
+          <h2 className="pv-h">How rare your unlocks are</h2>
+          {rarity.scored === 0 ? <p className="pv-note">{achLoading ? 'Still loading.' : 'Nothing scored in the last year.'}</p> : <>
+            <div className="pv-strip" aria-hidden="true">{rarity.buckets.filter(b => b.count > 0).map(b => <i key={b.key} style={{ flex: b.count, background: b.color }} />)}</div>
+            <dl className="pv-rar">{rarity.buckets.map(b => <div key={b.key}><dt><i style={{ background: b.color }} />{b.label}</dt><dd>{b.count.toLocaleString()}<span>{b.count > 0 && b.count / rarity.scored < 0.005 ? 'under 1%' : `${Math.round(b.count / rarity.scored * 100)}%`}</span></dd></div>)}</dl>
+            <p className="pv-note">Measured by RetroPoints for each point: the fewer players have an achievement, the more it is worth.</p>
+          </>}
+        </section>
+      </div>
     </div>
   );
 };
@@ -1758,6 +1917,8 @@ const StatsTab = ({ achievements, achLoading, games, gameAwards, heatmapData }) 
     });
     return { buckets, scored, max: Math.max(1, ...buckets.map(b => b.count)) };
   }, [achievements]);
+
+  if (PREVIEW) return <PvStats {...{ achLoading, streaks, pace, acquisition, timeline, consoles, rarity }} awards={gameAwards || []} total={achievements.reduce((t, a) => t + (a.points || 0), 0)} />;
 
   const chunkHint = achLoading ? 'loading…' : 'last 12 months';
   const paceColor = pace.delta === null ? 'var(--ink-2)' : pace.delta >= 0 ? 'var(--accent)' : 'var(--ink-2)';

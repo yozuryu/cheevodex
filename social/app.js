@@ -225,10 +225,52 @@ const CompareModal = ({ otherUser, myGames, compareData, loading, error, onRetry
     ? <Flame size={size} className="shrink-0" style={{ color: 'var(--gold)' }} />
     : <Feather size={size} className="shrink-0" style={{ color: 'var(--ink-2)' }} />;
 
+  // Preview build: one game, its tile and a bar split down the middle, yours growing left from the centre and theirs right
+  const pvRow = g => {
+    const { baseTitle, subsetName, isSubset } = parseTitle(g.title);
+    const done = k => k === 'mastered' || k === 'completed';
+    const pct = v => `${Math.round(v)}%`;
+    const half = (v, kind, lead) => <i className={lead ? 'lead' : ''}><u className={done(kind) ? 'mas' : ''} style={{ width: `${v}%` }} /></i>;
+    const soft = [g.numAwarded > 0 && !g.myHC && 'You', g.them.numAwarded > 0 && !g.theirHC && otherUser].filter(Boolean);
+    return (
+      <a key={g.gameId} href={`../game/?id=${g.gameId}&compare=${encodeURIComponent(otherUser)}`} className="pv-cr"
+        aria-label={`${g.title}: you ${g.numAwarded} of ${g.maxPossible}, ${otherUser} ${g.them.numAwarded} of ${g.them.maxPossible}`}>
+        <img src={getMediaUrl(g.imageIcon)} alt="" loading="lazy" onError={e => { e.currentTarget.style.opacity = '0.3'; }} />
+        <span className="min-w-0">
+          <b className="t">{baseTitle}</b>
+          <span className="s">{[isSubset && subsetName, g.consoleName, soft.length && `${soft.join(' and ')} in softcore`].filter(Boolean).join(', ')}</span>
+          <span className="b">
+            <b className={g.myPct >= g.theirPct ? 'lead' : ''}>{pct(g.myPct)}</b>
+            <span>{half(g.myPct, g.highestAwardKind, g.myPct > g.theirPct)}{half(g.theirPct, g.them.highestAwardKind, g.theirPct > g.myPct)}</span>
+            <b className={g.theirPct >= g.myPct ? 'lead' : ''}>{pct(g.theirPct)}</b>
+          </span>
+        </span>
+      </a>
+    );
+  };
+  const ready = !loading && !error && !!compareData;
+
   return (
     <div ref={rootRef} className="sheet-root" role="dialog" aria-modal="true" aria-label={`Comparing with ${otherUser}`}>
       <div className="sheet-backdrop" onClick={close} />
       <div ref={panelRef} className="sheet-panel wide">
+        {PREVIEW ? (
+        <div ref={headRef} className="sheet-head pv-vs">
+          <span className="sheet-grab" aria-hidden="true" />
+          <button onClick={close} className="sheet-close" aria-label="Close"><X size={20} /></button>
+          <div className="f">
+            <span><img src={myPic} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} /><span><b>You lead</b><em>{ready ? meAhead : '–'}</em></span></span>
+            <a href={`../profile/?u=${otherUser}`} className="them" aria-label={`${otherUser}, profile`}><img src={theirPic} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} /><span><b>{otherUser} leads</b><em>{ready ? behind : '–'}</em></span></a>
+          </div>
+          <div className="r" aria-hidden="true">
+            {ready && meAhead > 0 && <i className="me" style={{ flex: meAhead }} />}
+            {ready && tied > 0 && <i style={{ flex: tied }} />}
+            {ready && behind > 0 && <i className="them" style={{ flex: behind }} />}
+          </div>
+          <p>{!ready ? (error ? 'No comparison yet' : `Loading ${otherUser}'s games`) : sharedGames.length === 0 ? 'No games you both play'
+            : <>{meAhead === behind ? 'Level' : meAhead > behind ? 'You are ahead' : `${otherUser} is ahead`}<span>{sharedGames.length} game{sharedGames.length !== 1 ? 's' : ''} you both play{tied > 0 && `, ${tied} tied`}</span></>}</p>
+        </div>
+        ) : (
         <div ref={headRef} className="sheet-head">
         <span className="sheet-grab" aria-hidden="true" />
         <button onClick={close} className="sheet-close" aria-label="Close">
@@ -248,6 +290,7 @@ const CompareModal = ({ otherUser, myGames, compareData, loading, error, onRetry
           </a>
         </div>
         </div>
+        )}
 
         <div className="sheet-scroll p-4">
           {loading && (
@@ -274,7 +317,7 @@ const CompareModal = ({ otherUser, myGames, compareData, loading, error, onRetry
           {!loading && !error && compareData && (
             <>
               {/* Who leads in how many of the shared games: one bar split in the two colours, tied in grey between */}
-              <div className="cmp-score mb-3" style={{ '--mc': 'var(--accent)', '--tc': theirC }}>
+              {!PREVIEW && <div className="cmp-score mb-3" style={{ '--mc': 'var(--accent)', '--tc': theirC }}>
                 <div className="cmp-score-h"><b className="num">{sharedGames.length}</b> games you both play</div>
                 {sharedGames.length > 0 && (
                   <div className="cmp-bar" aria-hidden="true">
@@ -288,7 +331,7 @@ const CompareModal = ({ otherUser, myGames, compareData, loading, error, onRetry
                   <span className="tie"><b className="num">{tied}</b> tied</span>
                   <span className="them"><b className="num">{behind}</b> {otherUser} leads</span>
                 </div>
-              </div>
+              </div>}
 
               {sharedGames.length > 0 && (
                 <div className="frow mb-3">
@@ -301,7 +344,7 @@ const CompareModal = ({ otherUser, myGames, compareData, loading, error, onRetry
 
               {sharedGames.length === 0 ? (
                 <div className="text-center text-[12px] text-ink-2 py-10">No shared games found.</div>
-              ) : (
+              ) : PREVIEW ? <div className="pv-crs">{sorted.map(pvRow)}</div> : (
                 <div className="flex flex-col gap-[2px]">
                   {sorted.map(g => {
                     const { baseTitle, subsetName, isSubset, tags } = parseTitle(g.title);

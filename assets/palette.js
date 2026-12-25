@@ -11,12 +11,15 @@ import { getCredentials, getLocalSearchData } from '../profile/utils/ra-api.js';
 import { MEDIA_URL } from '../profile/utils/constants.js';
 import { getMediaUrl, parseTitle } from '../profile/utils/helpers.js';
 import { words, match, prepare, withIni, makeSearcher } from './match.js';
+import { PREVIEW, PvField, pctOf } from './preview.js';
 
 const h = React.createElement;
 const { useState, useEffect, useMemo, useRef } = React;
 const BASE = new URL('../', import.meta.url).href;
 const RECENT_KEY = 'cdx:paletteRecent';
 const DEBOUNCE_MS = 140;
+// Preview build, from md: the search is a panel out of the navigation rail, like the menu
+const isPanel = () => PREVIEW && matchMedia('(min-width: 768px)').matches;
 const isMac = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent);
 
 // ── Data ──────────────────────────────────────────────────────────────────────
@@ -35,6 +38,8 @@ function buildGames(d) {
   d.backlog.forEach(g => add({ id: g.id ?? g.gameId, title: g.title, icon: g.imageIcon, consoleName: g.consoleName, total: g.achievementsPublished ?? g.numAchievements }, { want: true }));
   d.friendActivity.forEach(f => (f.data || []).forEach(a => add({ id: a.gameId, title: a.gameTitle, icon: a.gameIcon, consoleName: a.consoleName })));
   d.progress.forEach(r => { const a = r.achievements?.[0]; if (a) add({ id: a.gameId, title: a.gameTitle, icon: a.gameIcon, consoleName: a.consoleName }, { yours: true }); });
+  (d.mine || []).forEach(g => add({ id: g.gameId, title: g.title, icon: g.imageIcon, consoleName: g.consoleName, total: g.maxPossible },
+    { yours: true, got: g.numAwarded, award: g.highestAwardKind }));
   for (const [id, c] of Object.entries(d.completion)) {
     const g = map.get(Number(id));
     if (g) Object.assign(g, { yours: true, got: c.numAwarded, total: c.maxPossible || g.total, award: c.award });
@@ -161,6 +166,27 @@ function GameRow({ g }) {
   ];
 }
 
+// Preview build: the game's tile, coloured in from the bottom as far as you are (as on the Dex wall), and your progress in large
+const pvDone = g => g.award === 'mastered' || g.award === 'completed' ? 'Mastered' : /^beaten/.test(g.award || '') ? 'Beaten' : null;
+const pvTile = g => {
+  const p = g.yours ? pctOf(g.got || 0, g.total) : 0, src = g.icon ? getMediaUrl(g.icon) : null;
+  return h('span', { key: 'i', className: 'cpl-art', style: { '--p': `${p}%` } },
+    src && h('img', { key: 'u', className: 'un', src, alt: '', loading: 'lazy' }), src && p > 0 && h('img', { key: 'c', className: 'up', src, alt: '', loading: 'lazy' }));
+};
+function PvGameRow({ g }) {
+  const done = pvDone(g);
+  return [
+    pvTile(g),
+    h('span', { key: 'm', className: 'cpl-main' },
+      h('span', { className: 'cpl-t' }, g.base),
+      h('span', { className: 'cpl-s' }, h('span', { className: 'truncate' }, [g.subset, g.consoleName].filter(Boolean).join(', ')))),
+    h('span', { key: 'e', className: 'cpl-e' },
+      g.yours && g.total ? [h('b', { key: 'p', className: done === 'Mastered' ? 'mas' : '' }, pctOf(g.got || 0, g.total), h('i', null, '%')), h('small', { key: 's' }, done || `${g.got || 0} of ${g.total}`)]
+        : g.want ? h('small', null, 'In your backlog')
+        : g.total ? h('small', null, `${g.total} to get`) : null),
+  ];
+}
+
 function PlayerRow({ p }) {
   const sub = p.me ? 'You' : p.mutual ? 'Following each other' : p.following ? 'Following' : 'Follows you';
   return [
@@ -206,11 +232,24 @@ const ringOf = g => {
 };
 const fmtDay = iso => { const d = new Date(String(iso).replace(' ', 'T') + (String(iso).includes('Z') ? '' : 'Z')); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
 
+// Preview build: its picture edge to edge, its name, one block of numbers and where to go
+const pvPane = (key, { img, cls = '', title, sub, block, more, go, goLabel, ra }) => h('div', { className: 'cpl-pv anim-fade', key },
+  h('div', { className: `cpl-pv-art ${cls}` }, img && h('img', { src: img, alt: '' })),
+  h('div', { className: 'cpl-pv-in' }, h('h3', null, title), sub && h('p', null, sub)), block, more,
+  h('div', { className: 'cpl-pv-acts' }, h('a', { className: 'cpl-pv-btn go', href: go }, goLabel),
+    ra && h('a', { className: 'cpl-pv-btn', href: `https://retroachievements.org/${ra}`, target: '_blank', rel: 'noreferrer' }, 'On RetroAchievements')));
+
 // The highlighted result in full (desktop, beside the list)
 function Preview({ item, data }) {
   if (!item) return null;
   if (item.kind === 'game') {
     const g = item.g, r = ringOf(g), friends = data.playedBy.get(g.id) || [];
+    const played = friends.length > 0 && h('div', { className: 'cpl-pv-fr' }, ...friends.slice(0, 3).flatMap((u, i) => [i ? (i === friends.slice(0, 3).length - 1 ? ' and ' : ', ') : '', h('b', { key: u }, u)]),
+      friends.length > 3 ? ` and ${friends.length - 3} more` : '', ' played it lately');
+    if (PREVIEW) return pvPane(item.key, { img: (g.art || g.icon) && getMediaUrl(g.art || g.icon), cls: g.yours ? '' : 'un', title: g.base, sub: [g.subset, g.consoleName].filter(Boolean).join(', '),
+      block: g.yours && g.total ? h(PvField, { got: g.got || 0, total: g.total, line2: pvDone(g) || (g.last ? `Last played ${fmtDay(g.last)}` : null) })
+        : h('div', { className: 'pv-stat' }, g.total ? `${g.total} achievements` : 'Not played yet', g.want && h('span', null, 'In your backlog')),
+      more: played, go: gameHref(g), goLabel: 'Open game', ra: `game/${g.id}` });
     return h('div', { className: 'cpl-pv anim-fade', key: item.key },
       h('div', { className: 'cpl-pv-hero' }, g.icon && h('img', { src: getMediaUrl(g.icon), alt: '' })),
       h('div', { className: 'cpl-pv-in' },
@@ -225,14 +264,16 @@ function Preview({ item, data }) {
             h('dt', null, 'Achievements'), h('dd', null, g.yours ? [g.got || 0, h('small', { key: 's' }, `/${g.total ?? '?'}`)] : g.total ?? '–'),
             g.last && [h('dt', { key: 't' }, 'Last unlock'), h('dd', { key: 'd' }, fmtDay(g.last))],
             g.want && [h('dt', { key: 't2' }, 'Backlog'), h('dd', { key: 'd2' }, 'Want to play')])),
-        friends.length > 0 && h('div', { className: 'cpl-pv-fr' }, ...friends.slice(0, 3).flatMap((u, i) => [i ? (i === friends.slice(0, 3).length - 1 ? ' and ' : ', ') : '', h('b', { key: u }, u)]),
-          friends.length > 3 ? ` and ${friends.length - 3} more` : '', ' played it lately'),
+        played,
         h('div', { className: 'cpl-pv-acts' },
           h('a', { className: 'cpl-pv-btn go', href: gameHref(g) }, 'Open', h('kbd', null, '↵')),
           h('a', { className: 'cpl-pv-btn', href: `https://retroachievements.org/game/${g.id}`, target: '_blank', rel: 'noreferrer' }, 'RA ↗'))));
   }
   if (item.kind === 'player') {
     const p = item.p;
+    if (PREVIEW) return pvPane(item.key, { img: p.pic ? getMediaUrl(p.pic) : `${MEDIA_URL}/UserPic/${p.user}.png`, title: p.user, sub: p.me ? 'You' : p.mutual ? 'You follow each other' : p.following ? 'You follow them' : 'Follows you',
+      block: p.points != null && h('div', { className: 'pv-stat' }, `${p.points.toLocaleString()} points`),
+      more: p.last?.gameTitle && h('div', { className: 'cpl-pv-fr' }, 'Last played ', h('b', null, parseTitle(p.last.gameTitle).baseTitle)), go: playerHref(p), goLabel: 'Open profile', ra: `user/${encodeURIComponent(p.user)}` });
     return h('div', { className: 'cpl-pv anim-fade', key: item.key },
       h('div', { className: 'cpl-pv-in', style: { paddingTop: 22 } },
         h('img', { className: 'cpl-pv-ic round', src: p.pic ? getMediaUrl(p.pic) : `${MEDIA_URL}/UserPic/${p.user}.png`, alt: '' }),
@@ -246,6 +287,8 @@ function Preview({ item, data }) {
   }
   if (item.kind === 'console') {
     const c = item.c;
+    if (PREVIEW) return pvPane(item.key, { img: c.iconUrl, cls: 'con', title: c.name, block: h('div', { className: 'pv-stat' }, c.n ? `${c.n.toLocaleString()} games saved` : 'Not saved yet'),
+      go: `${BASE}console/?id=${c.id}`, goLabel: c.n ? 'Open console' : 'Open and load it' });
     return h('div', { className: 'cpl-pv anim-fade', key: item.key },
       h('div', { className: 'cpl-pv-in', style: { paddingTop: 22 } },
         c.iconUrl ? h('img', { className: 'cpl-pv-ic contain', src: c.iconUrl, alt: '' }) : h('span', { className: 'cpl-pv-ic' }),
@@ -269,7 +312,8 @@ const HomeSkeleton = () => h('div', { className: 'cpl-home cpl-skel', 'aria-hidd
   h('section', { className: 'cpl-sec s-try' }, skLabel(24),
     h('div', { className: 'cpl-chips' }, [62, 44, 70].map(w => h('span', { key: w }, sh(w, 28, { borderRadius: 14 }))))),
   h('section', { className: 'cpl-sec s-jump' }, skLabel(78),
-    h('div', { className: 'cpl-jump' }, [0, 1, 2, 3].map(k => h('span', { key: k, className: 'cpl-jg' },
+    PREVIEW ? h('div', { className: 'pv-wall' }, [0, 1, 2, 3, 4].map(k => h('span', { key: k, className: `shimmer pv-sk-cell ${k ? '' : 'big'}` })))
+    : h('div', { className: 'cpl-jump' }, [0, 1, 2, 3].map(k => h('span', { key: k, className: 'cpl-jg' },
       h('span', { className: 'shimmer cpl-sk-tile' }), h('b', null, sh(`${52 + (k * 17) % 34}%`)), h('span', { className: 'num' }, sh(30, 8)))))));
 
 function Palette({ onClose, closing }) {
@@ -316,20 +360,21 @@ function Palette({ onClose, closing }) {
     let live = true;
     getLocalSearchData(creds.username).then(d => {
       if (!live) return;
+      // The profile, when it was opened in this tab: the games you played lately, and (preview build) every game of yours
+      let prof = null;
+      try { prof = JSON.parse(sessionStorage.getItem(`ra_profile_${creds.username}`))?.data; } catch {}
+      if (PREVIEW) d.mine = prof?.profileData?.gameAwardsAndProgress?.results || [];
       const games = buildGames(d).map(withIni), players = buildPlayers(d, creds.username).map(withIni), byId = new Map(games.map(g => [g.id, g]));
       // Jump back in: the games of your latest unlocks (the last 12 months are saved), newest first
       const lastOf = new Map();
       d.progress.forEach(r => (r.achievements || []).forEach(a => { if (!lastOf.has(a.gameId) || a.date > lastOf.get(a.gameId)) lastOf.set(a.gameId, a.date); }));
       // The profile's recently played list (this session, if the profile was opened) leads: it knows games played without unlocks too
-      let played = [];
-      try {
-        const prof = JSON.parse(sessionStorage.getItem(`ra_profile_${creds.username}`))?.data;
-        played = prof?.profileData?.recentlyPlayedGames || [];
-        (prof?.firstChunkAchievements || []).forEach(a => { if (!lastOf.has(a.gameId) || a.date > lastOf.get(a.gameId)) lastOf.set(a.gameId, a.date); });     // its latest unlocks too
-      } catch {}
+      const played = prof?.profileData?.recentlyPlayedGames || [];
+      (prof?.firstChunkAchievements || []).forEach(a => { if (!lastOf.has(a.gameId) || a.date > lastOf.get(a.gameId)) lastOf.set(a.gameId, a.date); });     // its latest unlocks too
+      if (PREVIEW) played.forEach(p => { const g = byId.get(Number(p.gameId)); if (g && p.imageIngame && !/\/Images\/00000[0-9]\.png$/.test(p.imageIngame)) g.art = p.imageIngame; });
       played.forEach(p => { const id = Number(p.gameId); if (byId.has(id) && p.lastPlayed && (!lastOf.has(id) || p.lastPlayed > lastOf.get(id))) lastOf.set(id, p.lastPlayed); });
       lastOf.forEach((t, id) => { const g = byId.get(Number(id)); if (g) g.last = t; });
-      const recentGames = [...lastOf].sort((a, b) => String(b[1]).localeCompare(String(a[1]))).map(([id]) => byId.get(Number(id))).filter(Boolean).slice(0, 4);
+      const recentGames = [...lastOf].sort((a, b) => String(b[1]).localeCompare(String(a[1]))).map(([id]) => byId.get(Number(id))).filter(Boolean).slice(0, PREVIEW ? 9 : 4);
       // Friends' latest activity: who played what (for the preview), and the people row, most recently active first
       const playedBy = new Map(), seen = new Map();
       d.friendActivity.forEach(f => (f.data || []).forEach(a => {
@@ -404,10 +449,16 @@ function Palette({ onClose, closing }) {
   }, [term, found, data]);
   const groups = useMemo(() => results ? results.groups.filter(g => kind === 'all' || g.kind === kind) : [], [results, kind]);
 
-  // What the arrows walk through: the results, or (empty) Recent, Jump back in, People
+  // Preview build: what you opened from here before, with your progress when it's a game on this device
+  const known = useMemo(() => new Map(!PREVIEW || !data ? [] : [...data.games.map(g => [`g-${g.id}`, { g }]), ...data.players.map(p => [`u-${p.user}`, { p }]), ...data.consoleItems.map(c => [`c-${c.id}`, { c }])]), [data]);
+  // Its games are a wall like the Dex: the latest one large, then 4 (phone) or 8 (panel) small; fewer than five are plain rows
+  const wallGames = useMemo(() => { const gs = data?.recentGames || []; return gs.slice(0, !phone && gs.length >= 9 ? 9 : gs.length >= 5 ? 5 : 4); }, [data, phone]);
+
+  // What the arrows walk through: the results, or (empty) Recent, Jump back in, People (preview build: the games first)
   const flat = useMemo(() => term ? groups.flatMap(g => g.items)
+    : PREVIEW ? [...wallGames.map(g => ({ kind: 'game', key: `j-${g.id}`, g })), ...recent.map(r => ({ ...r, kind: 'recent', ...known.get(r.key) })), ...(data?.people || []).map(p => ({ kind: 'player', key: `p-${p.user}`, p }))]
     : [...recent.map(r => ({ ...r, kind: 'recent' })), ...(data?.recentGames || []).map(g => ({ kind: 'game', key: `j-${g.id}`, g })), ...(data?.people || []).map(p => ({ kind: 'player', key: `p-${p.user}`, p }))],
-    [term, groups, recent, data]);
+    [term, groups, recent, data, wallGames, known]);
   const indexOf = useMemo(() => new Map(flat.map((it, i) => [it.key, i])), [flat]);
   useEffect(() => {
     setActive(0);
@@ -453,7 +504,7 @@ function Palette({ onClose, closing }) {
       onMouseMove: () => idx >= 0 && idx !== active && setActive(idx), onClick: () => open(item), ...extra.props }, content);
   };
   const row = item => {
-    const content = item.kind === 'game' ? h(GameRow, { g: item.g }) : item.kind === 'player' ? h(PlayerRow, { p: item.p })
+    const content = PREVIEW && item.g ? h(PvGameRow, { g: item.g }) : PREVIEW && item.p ? h(PlayerRow, { p: item.p }) : PREVIEW && item.c ? h(ConsoleRow, { c: item.c }) : item.kind === 'game' ? h(GameRow, { g: item.g }) : item.kind === 'player' ? h(PlayerRow, { p: item.p })
       : item.kind === 'page' ? h(PageRow, { page: item.page }) : item.kind === 'console' ? h(ConsoleRow, { c: item.c })
       : [item.img || item.icon ? h('img', { key: 'i', src: item.img || getMediaUrl(item.icon), alt: '', className: `cpl-icon ${item.round ? 'round' : ''} ${item.contain ? 'contain' : ''}` }) : h('span', { key: 'i', className: 'cpl-icon tile' }, h(Svg, { name: 'clock', size: 15 })),
          h('span', { key: 'm', className: 'cpl-main' }, h('span', { className: 'cpl-t' }, h('span', { className: 'truncate' }, item.title)), item.sub && h('span', { className: 'cpl-s' }, h('span', { className: 'truncate' }, item.sub)))];
@@ -469,7 +520,28 @@ function Palette({ onClose, closing }) {
     h('i'), h('span', null, n.text), h('a', { href: `${BASE}${n.href}`, onClick: e => { e.preventDefault(); go(`${BASE}${n.href}`); } }, `${n.go} ›`))));
 
   // ── Before you type ──
-  const home = data && h('div', { className: 'cpl-home cpl-in', key: 'home' },
+  const tryIt = data?.tries.length > 0 && h('section', { className: 'cpl-sec s-try' }, h('div', { className: 'cpl-label' }, h('span', null, 'Try')),
+    h('div', { className: 'cpl-chips' }, data.tries.map(t => h('button', { key: t, type: 'button', className: 'cpl-chip', onClick: () => { setQ(t); inputRef.current?.focus(); } }, t))));
+  const undoLine = undo && h('div', { className: 'cpl-undo anim-fade', role: 'status' }, h('span', { className: 'truncate' }, undo.label), h('button', { type: 'button', onClick: undoRemove }, 'Undo'));
+  const pvHome = PREVIEW && data && h('div', { className: 'cpl-home cpl-in', key: 'home' },
+    wallGames.length > 0 && h('section', { className: 'cpl-sec s-jump' }, h('div', { className: 'cpl-label' }, h('span', null, 'Jump back in')),
+      wallGames.length < 5 ? wallGames.map(g => row({ kind: 'game', key: `j-${g.id}`, g }))
+        : h('div', { className: 'pv-wall' }, wallGames.map((g, i) => {
+          const p = pctOf(g.got || 0, g.total), src = g.icon && getMediaUrl(g.icon), done = pvDone(g);
+          return pick({ kind: 'game', key: `j-${g.id}`, g }, `${i ? '' : 'big'} ${done === 'Mastered' ? 'mas' : ''}`, [
+            src && h('img', { key: 'u', className: 'un', src, alt: '' }), src && p > 0 && h('img', { key: 'c', className: 'up', src, alt: '' }),
+            !i && h('span', { key: 't', className: 'cap' }, g.base, h('span', null, done || (g.total ? `${g.got || 0} of ${g.total}, ${p}%` : g.consoleName)))],
+            { props: { style: { '--p': `${p}%` }, title: g.title, 'aria-label': `${g.title}, ${done || `${p}%`}` } });
+        }))),
+    (recent.length > 0 || undo) && h('section', { className: 'cpl-sec s-rec' }, h('div', { className: 'cpl-label' }, h('span', null, 'Found before'),
+      recent.length > 1 && h('button', { type: 'button', className: 'cpl-clear', onClick: clearRecent }, 'Clear')),
+      recent.map(r => row({ ...r, kind: 'recent', ...known.get(r.key) })), undoLine),
+    data.people.length > 0 && h('section', { className: 'cpl-sec s-ppl' }, h('div', { className: 'cpl-label' }, h('span', null, 'People'),
+      h('a', { className: 'cpl-clear', href: `${BASE}social/?view=following`, onClick: e => { e.preventDefault(); go(`${BASE}social/?view=following`); } }, `All ${data.followingTotal}`)),
+      h('div', { className: 'cpl-people' }, data.people.map(p => pick({ kind: 'player', key: `p-${p.user}`, p }, 'cpl-pp', [
+        h('img', { key: 'i', src: p.pic ? getMediaUrl(p.pic) : `${MEDIA_URL}/UserPic/${p.user}.png`, alt: '', loading: 'lazy' }), h('span', { key: 'n' }, p.user)])))),
+    tryIt, noteLines(notes));
+  const home = PREVIEW ? pvHome : data && h('div', { className: 'cpl-home cpl-in', key: 'home' },
     data.tries.length > 0 && h('section', { className: 'cpl-sec s-try' }, h('div', { className: 'cpl-label' }, h('span', null, 'Try')),
       h('div', { className: 'cpl-chips' }, data.tries.map(t => h('button', { key: t, type: 'button', className: 'cpl-chip', onClick: () => { setQ(t); inputRef.current?.focus(); } },
         t.startsWith('No.') ? [h('em', { key: 'n' }, 'No.'), t.slice(3)] : t)))),
@@ -515,18 +587,20 @@ function Palette({ onClose, closing }) {
   const bar = h('div', { className: `cpl-bar ${busy ? 'busy' : ''}`, key: 'bar' },
     h('span', { className: 'cpl-field' },
       h('span', { className: 'cpl-lead', 'aria-hidden': true }, h(Svg, { name: 'search', size: 17 }), h('span', { className: 'cpl-spin' })),
-      h('input', { ref: inputRef, value: q, onChange: e => setQ(e.target.value), onKeyDown: onKey, placeholder: 'Search games, players, consoles',
+      h('input', { ref: inputRef, value: q, onChange: e => setQ(e.target.value), onKeyDown: onKey, placeholder: PREVIEW ? 'Game, player, console' : 'Search games, players, consoles', 'aria-label': 'Search games, players and consoles',
         className: 'cpl-input', type: 'search', enterKeyHint: 'go', autoComplete: 'off', spellCheck: false, 'aria-controls': 'cpl-list', id: 'cpl-input' }),
       q && h('button', { type: 'button', className: 'cpl-clr', onClick: () => { setQ(''); inputRef.current?.focus(); }, 'aria-label': 'Clear' }, h(Svg, { name: 'x', size: 12 }))),
     h('kbd', { className: 'cpl-kbd md-only' }, 'esc'),
     h('button', { type: 'button', className: 'cpl-cancel', onClick: onClose }, 'Cancel'));
-  const preview = wide && !phone && term && ['game', 'player', 'console'].includes(flat[active]?.kind);
+  // Preview build: always there beside the list, also before you type, showing a game, player or console opened before too
+  const cur = flat[active], shown = PREVIEW && cur?.kind === 'recent' ? { ...cur, kind: cur.g ? 'game' : cur.p ? 'player' : 'console' } : cur;
+  const preview = wide && !phone && (PREVIEW ? !!(shown?.g || shown?.p || shown?.c) : term && ['game', 'player', 'console'].includes(cur?.kind));
   return h('div', { ref: rootRef, className: `cpl-root ${kb ? 'kb' : ''} ${closing ? 'out' : ''}`, onMouseDown: e => { if (e.target === e.currentTarget) onClose(); } },
     h('div', { className: `cpl ${preview ? 'wide' : ''}`, role: 'dialog', 'aria-modal': true, 'aria-label': 'Search Cheevodex' },
       !phone && bar, !phone && filters,
       h('div', { className: 'cpl-body' },
         h('div', { ref: listRef, id: 'cpl-list', role: 'listbox', className: 'cpl-list' }, h('div', { className: 'cpl-stack' }, listBody)),
-        preview && h('aside', { className: 'cpl-pane' }, h(Preview, { item: flat[active], data }))),
+        preview && h('aside', { className: 'cpl-pane' }, h(Preview, { item: shown, data }))),
       phone && filters, phone && bar,
       h('div', { className: 'cpl-foot md-only' },
         h('span', null, h('kbd', null, '↑'), h('kbd', null, '↓'), ' move'), h('span', null, h('kbd', null, '↵'), ' open'),
@@ -725,23 +799,30 @@ const show = closing => root.render(h(Palette, { key: openId, closing, onClose: 
 const close = (fromBack = false) => {
   if (!isOpen) return;
   isOpen = false;
+  if (PREVIEW) {
+    window.dispatchEvent(new CustomEvent('cdx:palette-state', { detail: false }));
+    if (isPanel() && root && document.getElementById('cdx-palette').contains(document.activeElement)) document.querySelector('.mnav [data-id="search"]')?.focus();
+  }
   if (!fromBack && history.state?.cdxOverlay === 'palette') history.back();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { root?.render(null); return; }
   show(true);
   shut = setTimeout(() => { shut = null; root?.render(null); }, OUT_MS);
 };
-function go(href) { isOpen = false; location.replace(href); }
+function go(href) { isOpen = false; if (PREVIEW && history.state?.cdxOverlay !== 'palette') location.assign(href); else location.replace(href); }
 const openPalette = () => {
   if (isOpen || !getCredentials()) return;
   isOpen = true;
   if (shut) { clearTimeout(shut); shut = null; }
   openId++;
-  history.pushState({ cdxOverlay: 'palette' }, '');
+  if (!isPanel()) history.pushState({ cdxOverlay: 'palette' }, '');     // the panel is no screen of its own: Back leaves the page, as with the menu's
+  if (PREVIEW) window.dispatchEvent(new CustomEvent('cdx:palette-state', { detail: true }));
   if (!root) { const el = document.createElement('div'); el.id = 'cdx-palette'; document.body.appendChild(el); root = createRoot(el); }
   show(false);
 };
 window.addEventListener('popstate', () => { if (isOpen) close(true); });
-window.addEventListener('cdx:palette', openPalette);
+window.addEventListener('cdx:palette', () => PREVIEW && isOpen ? close() : openPalette());
+// Preview build: the rail stays usable beside the panel; picking another place closes it
+if (PREVIEW) document.addEventListener('click', e => { if (isOpen && isPanel() && e.target.closest?.('.mnav') && !e.target.closest('[data-id="search"]')) close(); }, true);
 // ⌘K on a Mac, Ctrl+K elsewhere (the page takes it before the browser's own search box); "/" too, when not typing
 window.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); isOpen ? close() : openPalette(); return; }

@@ -289,6 +289,11 @@
       if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
       if (!window.dispatchEvent(new CustomEvent('cdx:tab', { detail: a.dataset.id, cancelable: true }))) e.preventDefault();
     });
+    // The search panel (assets/palette.js) comes out of the rail like the menu: Search takes the panel's colour while it is open
+    window.addEventListener('cdx:palette-state', e => {
+      nav.querySelector('[data-id="search"]').classList.toggle('mnav-open', e.detail);
+      if (e.detail && menuPop) closeMenu();
+    });
     window.addEventListener('cdx:place', e => ['home', 'dex'].forEach(id => {
       const a = nav.querySelector(`[data-id="${id}"]`), on = e.detail === id;
       a.classList.toggle('mnav-active', on);

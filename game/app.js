@@ -314,13 +314,12 @@ function PvGameHeader({ game, parentGame, parsed, title, award, inDev, got, tota
 }
 
 // The whole set as badges: the story first, in set order, then the rest. Tapping one shows it in the dock; tapping it
-// again (or the dock) opens it. Until one is picked, the dock holds the locked one most players have
+// again (or the dock) opens it. No dock until one is picked
 function PvBoard({ achs, players, pick, onPick }) {
   const order = [...achs].sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id);
   const isStory = a => a.type === 'progression' || a.type === 'win_condition';
   const story = order.filter(isStory), rest = order.filter(a => !isStory(a));
-  const easiest = order.filter(a => !a.dateEarned).sort((a, b) => b.numAwarded - a.numAwarded)[0];
-  const sel = order.find(a => String(a.id) === String(pick)) || easiest || order[0];
+  const sel = order.find(a => String(a.id) === String(pick));
   const badge = a => `${MEDIA_URL}/Badge/${a.badgeName || '00001'}.png`;
   const href = a => `../achievement/?id=${a.id}`;
   const part = (title, list) => list.length > 0 && (
@@ -331,19 +330,19 @@ function PvBoard({ achs, players, pick, onPick }) {
           <button key={a.id} type="button" aria-pressed={a === sel} title={a.title}
             aria-label={`${a.title}, ${a.dateEarned ? 'unlocked' : 'locked'}${a.type === 'missable' ? ', missable' : ''}`}
             className={`${a.dateEarned ? '' : 'lk'} ${a.type === 'missable' ? 'ms' : ''} ${a === sel ? 'on' : ''}`}
-            onClick={() => { if (a === sel && pick) window.location.assign(href(a)); else onPick(String(a.id)); }}>
+            onClick={() => { if (a === sel) window.location.assign(href(a)); else onPick(String(a.id)); }}>
             <img src={badge(a)} alt="" loading="lazy" />
           </button>
         ))}
       </div>
     </section>
   );
-  const share = players > 0 ? `${Math.min(100, Math.round(sel.numAwarded / players * 100))}% of players have it` : null;
+  const share = sel && players > 0 ? `${Math.min(100, Math.round(sel.numAwarded / players * 100))}% of players have it` : null;
   return (
     <div>
       {story.length > 0 && rest.length > 0 ? [part('Story', story), part('Everything else', rest)] : part(story.length ? 'Story' : 'The set', order)}
-      <PvDock href={href(sel)} img={badge(sel)} dim={!sel.dateEarned} title={sel.title} text={sel.description}
-        meta={[`${sel.points} ${sel.points === 1 ? 'point' : 'points'}`, sel.dateEarned ? `unlocked ${formatDate(sel.dateEarned)}` : share].filter(Boolean).join(', ')} />
+      {sel && <PvDock href={href(sel)} img={badge(sel)} dim={!sel.dateEarned} title={sel.title} text={sel.description}
+        meta={[`${sel.points} ${sel.points === 1 ? 'point' : 'points'}`, sel.dateEarned ? `unlocked ${formatDate(sel.dateEarned)}` : share].filter(Boolean).join(', ')} />}
     </div>
   );
 }
