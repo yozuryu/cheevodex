@@ -10,7 +10,7 @@ import {
   getSocialProfileMap, fetchAndCacheSocialProfiles,
   getSocialProfilesSyncTs, setSocialProfilesSyncTs, PROFILE_SYNC_TTL,
 } from '../profile/utils/ra-api.js';
-import { Topbar, Footer } from '../assets/ui.js';
+import { Topbar, Footer, ErrorState } from '../assets/ui.js';
 import { TabBar, useSwipeTabs, scrollToTabs } from '../assets/tabs.js';
 import { useSheet } from '../assets/sheet.js';
 import { DayHead, UnlockRow, FriendsSkeleton } from '../assets/activity-ui.js';
@@ -53,7 +53,7 @@ const renderTildeTags = (tags) => {
     const style = TILDE_TAG_COLORS[tag] || TILDE_TAG_COLORS['Prototype'];
     return (
       <span key={tag} style={{
-        fontSize: '7px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em',
+        fontSize: '9.5px', fontWeight: 600, letterSpacing: '0.02em', lineHeight: 1.2,
         padding: '1px 4px', borderRadius: '2px',
         border: `1px solid ${style.border}`, background: style.bg, color: style.color,
         flexShrink: 0,
@@ -164,7 +164,7 @@ const FriendPost = ({ post, pic, unlockRow, runTitle }) => {
   const n = post.runs.reduce((t, r) => t + r.achievements.length, 0);
   return (
     <div className="fpost anim-fade" style={{ '--fc': friendColor(post.username) }}>
-      <a href={`../profile/?u=${post.username}`} className="fpost-av"><img src={pic} alt="" loading="lazy" /></a>
+      <a href={`../profile/?u=${post.username}`} className="fpost-av" tabIndex={-1} aria-hidden="true"><img src={pic} alt="" loading="lazy" /></a>
       <div className="fpost-main">
         <div className="fpost-h">
           <a href={`../profile/?u=${post.username}`} className="fpost-name">{post.username}</a>
@@ -177,7 +177,7 @@ const FriendPost = ({ post, pic, unlockRow, runTitle }) => {
   );
 };
 
-const CompareModal = ({ otherUser, myGames, compareData, loading, error, onClose, profileMap = new Map() }) => {
+const CompareModal = ({ otherUser, myGames, compareData, loading, error, onRetry, onClose, profileMap = new Map() }) => {
   const [sortBy, setSortBy] = useState('diff');
   const rootRef = useRef(null), panelRef = useRef(null), headRef = useRef(null);
   const close = useSheet({ panelRef, dragRef: headRef, rootRef, onClose });
@@ -262,7 +262,7 @@ const CompareModal = ({ otherUser, myGames, compareData, loading, error, onClose
           )}
 
           {error && (
-            <div className="text-center text-[12px] text-ink-2 py-10">Failed to load comparison data.</div>
+            <ErrorState as="h2" title={`${otherUser}'s games didn't load`} error={error} onRetry={onRetry} />
           )}
 
           {!loading && !error && compareData && (
@@ -375,7 +375,7 @@ const SocialUserRow = ({ user, isMutual, onCompare, cachedProfile }) => {
           <div className="relative group shrink-0">
             <ArrowLeftRight size={9} className="text-accent" />
             <div className="absolute left-0 bottom-full mb-1.5 z-10 hidden group-hover:block pointer-events-none">
-              <div className="text-[10px] font-medium text-ink bg-inset border border-line rounded-[2px] px-1.5 py-[3px] whitespace-nowrap shadow-lg">
+              <div className="text-[11px] font-medium text-ink bg-inset border border-line rounded-[2px] px-1.5 py-[3px] whitespace-nowrap shadow-lg">
                 Mutual follow
               </div>
             </div>
@@ -397,33 +397,33 @@ const SocialUserRow = ({ user, isMutual, onCompare, cachedProfile }) => {
                     <img src={getMediaUrl(lastPlayed.gameIcon)} alt=""
                       className="w-3 h-3 rounded-[1px] shrink-0 object-cover bg-bar" />
                   )}
-                  <span className="text-[10px] text-accent truncate min-w-0">{baseTitle}</span>
+                  <span className="text-[11px] text-accent truncate min-w-0">{baseTitle}</span>
                   <span className="text-ink-4 mx-0.5 shrink-0">·</span>
-                  <span className="text-[10px] text-ink-3 shrink-0">{timeAgo(lastPlayed.lastPlayedTs)}</span>
+                  <span className="text-[11px] text-ink-3 shrink-0">{timeAgo(lastPlayed.lastPlayedTs)}</span>
                 </div>
                 {(isSubset || tags.length > 0) && (
                   <div className="flex items-center gap-1 mt-[1px]">
-                    {isSubset && <><span className="text-[7px] font-bold uppercase tracking-[0.07em] px-1 py-[1px] rounded-[2px] border border-gold/30 bg-gold/10 text-gold-dim shrink-0">Subset</span>{subsetName && <span className="text-[10px] text-gold-dim shrink-0">{subsetName}</span>}</>}
+                    {isSubset && <><span className="subset-tag">Subset</span>{subsetName && <span className="text-[11px] text-gold-dim shrink-0">{subsetName}</span>}</>}
                     {tags.length > 0 && renderTildeTags(tags)}
                   </div>
                 )}
               </a>
               {hasRichPresence && (
-                <span className="text-[10px] text-ink-3 truncate">{richPresence}</span>
+                <span className="text-[11px] text-ink-3 truncate">{richPresence}</span>
               )}
             </div>
           );
         }
         if (rawLastPlayed?.lastPlayedTs) {
           return (
-            <span className="text-[10px] text-ink-3 mt-[2px]">Last active {timeAgo(rawLastPlayed.lastPlayedTs)}</span>
+            <span className="text-[11px] text-ink-3 mt-[2px]">Last active {timeAgo(rawLastPlayed.lastPlayedTs)}</span>
           );
         }
         return null;
       })()}
     </div>
     {displayPoints != null && (
-      <span className={`text-[10px] shrink-0 ${isSoftcore ? 'text-ink-2' : 'text-gold'}`}>
+      <span className={`text-[11px] shrink-0 ${isSoftcore ? 'text-ink-2' : 'text-gold'}`}>
         {displayPoints.toLocaleString()} pts
       </span>
     )}
@@ -449,13 +449,7 @@ const SocialTab = ({ socialData, socialError, onRetry, onCompare, profileMap = n
 
   if (socialError) {
     return (
-      <div className="flex flex-col items-center gap-3 py-10 text-center">
-        <span className="text-[12px] text-ink-2">Failed to load social data.</span>
-        <button onClick={onRetry}
-          className="text-[11px] text-accent hover:text-ink transition-colors">
-          Try again
-        </button>
-      </div>
+      <ErrorState as="h2" title="Your people didn't load" error={socialError} onRetry={onRetry} />
     );
   }
 
@@ -729,7 +723,7 @@ function SocialApp() {
 
   // People: following / followers (cached a day), their profiles (cached an hour) for pictures and last played
   const [socialData, setSocialData] = useState(null);
-  const [socialError, setSocialError] = useState(false);
+  const [socialError, setSocialError] = useState(null);
   const [socialTs, setSocialTs] = useState(null);
   const [socialRefreshing, setSocialRefreshing] = useState(false);
   const [profileMap, setProfileMap] = useState(new Map());
@@ -786,10 +780,10 @@ function SocialApp() {
       }
       setSocialRefreshing(true);
       fetchSocial(creds.username, creds.apiKey, true)
-        .then(data => { applySocial(data, Date.now()); setSocialError(false); })
+        .then(data => { applySocial(data, Date.now()); setSocialError(null); })
         .catch(err => {
           if (err.message === 'AUTH_ERROR') handleAuthError();
-          else if (!cached) setSocialError(true);
+          else if (!cached) setSocialError(err);
         })
         .finally(() => setSocialRefreshing(false));
     })();
@@ -840,7 +834,7 @@ function SocialApp() {
   // Compare: both players' progress, fetched when it opens
   const [compare, setCompare] = useState(null);   // { user, mine, theirs, loading, error }
   const openCompare = async (other) => {
-    setCompare({ user: other, mine: null, theirs: null, loading: true, error: false });
+    setCompare({ user: other, mine: null, theirs: null, loading: true, error: null });
     try {
       const [mine, theirs] = await Promise.all([
         getUserCompletionProgress(creds.username, creds.apiKey),
@@ -849,7 +843,7 @@ function SocialApp() {
       setCompare(c => c && c.user === other ? { ...c, mine, theirs, loading: false } : c);
     } catch (err) {
       if (err.message === 'AUTH_ERROR') { handleAuthError(); return; }
-      setCompare(c => c && c.user === other ? { ...c, loading: false, error: true } : c);
+      setCompare(c => c && c.user === other ? { ...c, loading: false, error: err } : c);
     }
   };
 
@@ -868,8 +862,10 @@ function SocialApp() {
       <button type="button" onClick={refreshSocial} className="fchip" title="Fetch who you follow and who follows you" aria-label="Refresh people"><RefreshCw size={12} /></button>
     </SyncBar>
   );
-  const feed = <FriendsFeed friendsActivity={friendsActivity} status={status} onRetry={() => setStatus('idle')} failedFriends={failedFriends} profileMap={profileMap} />;
-  const people = (props = {}) => <SocialTab socialData={socialData} socialError={socialError} onRetry={() => setSocialError(false)} onCompare={openCompare} profileMap={profileMap} {...props} />;
+  const noPeople = socialError && !socialData;   // without the following list there is no feed to fetch either
+  const feed = noPeople ? <ErrorState as="h2" title="The people you follow didn't load" error={socialError} onRetry={() => setSocialError(null)} />
+    : <FriendsFeed friendsActivity={friendsActivity} status={status} onRetry={() => setStatus('idle')} failedFriends={failedFriends} profileMap={profileMap} />;
+  const people = (props = {}) => <SocialTab socialData={socialData} socialError={socialError} onRetry={() => setSocialError(null)} onCompare={openCompare} profileMap={profileMap} {...props} />;
   const counts = { following: socialData?.following?.total, followers: socialData?.followers?.total };
   const tabs = [
     { id: 'activity', label: 'Activity', icon: <Activity size={15} /> },
@@ -903,7 +899,7 @@ function SocialApp() {
             </section>
             <aside className="min-w-0 sticky top-[42px]">
               <Heading title="People" icon={<Users size={15} className="text-accent shrink-0" />}>{peopleSync}</Heading>
-              {people()}
+              {!noPeople && people()}
             </aside>
           </div>
         </>) : (
@@ -922,7 +918,7 @@ function SocialApp() {
       </main>
       <Footer label="Cheevodex · Social" raHref={`https://retroachievements.org/user/${creds.username}`} />
       {compare && (
-        <CompareModal otherUser={compare.user} myGames={compare.mine} compareData={compare.theirs}
+        <CompareModal onRetry={() => openCompare(compare.user)} otherUser={compare.user} myGames={compare.mine} compareData={compare.theirs}
           loading={compare.loading} error={compare.error} onClose={() => setCompare(null)} profileMap={profileMap} />
       )}
     </div>

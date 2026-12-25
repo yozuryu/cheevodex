@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Trophy, Crown, Medal, Lock, ExternalLink, AlertCircle, AlertTriangle, Flame, Feather, Gamepad2, Tag, Code, Calendar, BookOpen, MessageSquare, Loader, X, ChevronDown, CheckCircle2, Compass, Info, ListOrdered, Hash, Users } from 'lucide-react';
+import { Trophy, Crown, Medal, Lock, ExternalLink, AlertTriangle, Flame, Feather, Gamepad2, Tag, Code, Calendar, BookOpen, MessageSquare, Loader, X, ChevronDown, CheckCircle2, Compass, Info, ListOrdered, Hash, Users } from 'lucide-react';
 import { MEDIA_URL, SITE_URL, TILDE_TAG_COLORS } from '../profile/utils/constants.js';
 import { getMediaUrl, parseTitle, formatDate, formatTimeAgo } from '../profile/utils/helpers.js';
 
 // A release date the same way everywhere on this page ("23 Aug 2007"); RA's raw text when it isn't a full date
 const fmtReleased = d => { if (!d) return null; const f = formatDate(d); return f && !f.includes('Invalid') ? f : d; };
 import { getCredentials, clearCredentials, getGameInfoAndUserProgress, getGameHashes, getGameProgression, getGameExtended, getActiveClaims, getGameRankAndScore, getComments, getGameLeaderboards, getUserGameLeaderboards, getLeaderboardEntries, getGame, fetchSocial, getSocialProfileMap } from '../profile/utils/ra-api.js';
-import { Topbar, Footer } from '../assets/ui.js';
+import { Topbar, Footer, ErrorState, BackLink } from '../assets/ui.js';
 import { TabBar, useSwipeTabs } from '../assets/tabs.js';
 import { ArtBg } from '../assets/sheet.js';
 import { POC_GAMES, findPocSubset, buildPocCheckpoints, checkPocTargets } from './utils/poc.js';
@@ -53,7 +53,8 @@ function fmtPlaytime(seconds) {
 
 // ── Achievement row ───────────────────────────────────────────────────────────
 
-function AchievementRow({ ach, totalPlayersCasual, totalPlayersHardcore, extAch, friendAch, friendUser }) {
+// The whole row opens the achievement (its title's link is stretched over it). A locked one dims its badge, not its words
+function AchievementRow({ ach, totalPlayersCasual, totalPlayersHardcore, friendAch, friendUser }) {
   const unlocked    = !!ach.dateEarned;
   const hardcore    = !!ach.dateEarnedHardcore;
   const typeConf    = ach.type ? TYPE_CONFIG[ach.type] : null;
@@ -62,69 +63,45 @@ function AchievementRow({ ach, totalPlayersCasual, totalPlayersHardcore, extAch,
   const hardcorePct = totalPlayersHardcore > 1 ? Math.min(100, (ach.numAwardedHardcore / totalPlayersHardcore) * 100).toFixed(1) : null;
 
   return (
-    <div className={`flex items-center gap-3 p-2 rounded-[2px] border border-transparent border-l-[3px] transition-colors ${
-      unlocked
-        ? hardcore
-          ? 'border-l-gold bg-box-hi hover:bg-box-hover'
-          : 'border-l-ink-2 bg-box-hi hover:bg-box-hover'
-        : 'border-l-line-2 bg-box opacity-60'
-    }`}>
+    <div className={`arow ${unlocked ? (hardcore ? 'hc' : 'sc') : 'locked'}`}>
+      <span className="arow-badge">
+        <img src={`${MEDIA_URL}/Badge/${ach.badgeName || '00001'}.png`} alt="" width="44" height="44" loading="lazy" />
+        {!unlocked && <Lock size={15} />}
+      </span>
 
-      {/* Badge */}
-      <a href={`../achievement/?id=${ach.id}`}
-        className="relative shrink-0 w-10 h-10 rounded-[2px] border border-well overflow-hidden bg-black hover:scale-105 transition-transform block">
-        <img
-          src={`${MEDIA_URL}/Badge/${ach.badgeName || '00001'}.png`}
-          alt={ach.title}
-          className={`w-full h-full object-cover ${!unlocked ? 'grayscale brightness-40' : ''}`}
-        />
-        {!unlocked && <Lock size={14} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-ink/50" />}
-      </a>
-
-      {/* Content */}
-      <div className="flex-1 min-w-0 flex flex-col justify-center">
-        <div className="flex items-center gap-2 mb-1 flex-wrap">
-          <a href={`../achievement/?id=${ach.id}`}
-            className={`text-[12px] font-medium tracking-wide leading-tight transition-colors ${unlocked ? 'text-gold hover:text-gold-hi' : 'text-ink-2 hover:text-ink'}`}>
-            {ach.title}
-          </a>
-          <span className="text-[10px] font-bold text-gold num bg-well border border-line-2 px-1.5 py-[1px] rounded-sm shrink-0">{ach.points} pts</span>
-          {ratio > 1 && (
-            <span className="text-[10px] shrink-0"
-              style={{ color: ratio >= 30 ? 'var(--hc)' : ratio >= 20 ? 'var(--gold)' : ratio >= 10 ? 'var(--accent)' : 'var(--ink-2)' }}>
-              ×{ratio.toFixed(1)}
-            </span>
-          )}
-          {typeConf && (
-            <span className="pop-wrap shrink-0">
-              <typeConf.Icon size={11} style={{ color: typeConf.color }} strokeWidth={2} />
-              <span className="pop-box">
-                <div className="pop-name" style={{ color: typeConf.color }}>{typeConf.label}</div>
-                <div className="pop-sub">{typeConf.tip}</div>
+      <div className="arow-main">
+        <div className="arow-h">
+          <span className="arow-tl">
+            <a href={`../achievement/?id=${ach.id}`} className="arow-t">{ach.title}</a>
+            {typeConf && (
+              <span className="pop-wrap arow-type">
+                <typeConf.Icon size={12} style={{ color: typeConf.color }} strokeWidth={2} aria-label={typeConf.label} />
+                <span className="pop-box">
+                  <div className="pop-name" style={{ color: typeConf.color }}>{typeConf.label}</div>
+                  <div className="pop-sub">{typeConf.tip}</div>
+                </span>
               </span>
-            </span>
-          )}
+            )}
+          </span>
+          <span className="arow-pts num"><b>{ach.points}</b> pts
+            {ratio > 1 && <i style={{ color: ratio >= 30 ? 'var(--hc)' : ratio >= 20 ? 'var(--gold)' : ratio >= 10 ? 'var(--accent)' : 'var(--ink-3)' }} title="RetroPoints ratio: how much rarer than its points">×{ratio.toFixed(1)}</i>}
+          </span>
         </div>
 
-        <p className="text-[10px] text-ink-2 leading-snug mb-1">{ach.description}</p>
-        {extAch?.author && (
-          <p className="text-[10px] text-ink-3 mb-1">by {extAch.author}{extAch.dateCreated ? ` · added ${formatDate(extAch.dateCreated)}` : ''}</p>
-        )}
+        <p className="arow-d">{ach.description}</p>
 
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-            <div className="relative h-1.5 bg-well rounded-full overflow-hidden w-full max-w-[180px]">
-              {casualPct !== null && <div className="absolute top-0 left-0 h-full bg-ink-3" style={{ width: `${casualPct}%` }} />}
-              {hardcorePct !== null && <div className="absolute top-0 left-0 h-full bg-gold" style={{ width: `${hardcorePct}%` }} />}
-            </div>
-            <div className="flex gap-3 text-[10px] font-medium w-full max-w-[180px]">
-              {hardcorePct !== null && <span className="flex items-center gap-0.5 text-gold"><Flame size={8} />{hardcorePct}%</span>}
-              {casualPct   !== null && <span className="flex items-center gap-0.5 text-ink-3"><Feather size={8} />{casualPct}%</span>}
-            </div>
-          </div>
-          {unlocked && (
-            <p className="text-[10px] text-accent shrink-0">Unlocked: {formatDate(ach.dateEarned)}</p>
+        <div className="arow-m">
+          {(hardcorePct !== null || casualPct !== null) && (
+            <span className="arow-rate num" title="Players who unlocked it: hardcore, and in any mode">
+              <span className="arow-bar" aria-hidden="true">
+                {casualPct !== null && <u style={{ width: `${casualPct}%`, background: 'var(--ink-3)' }} />}
+                {hardcorePct !== null && <u style={{ width: `${hardcorePct}%`, background: 'var(--gold)' }} />}
+              </span>
+              {hardcorePct !== null && <span className="text-gold"><Flame size={10} aria-label="Hardcore" />{hardcorePct}%</span>}
+              {casualPct   !== null && <span className="text-ink-2"><Feather size={10} aria-label="Any mode" />{casualPct}%</span>}
+            </span>
           )}
+          {unlocked && <span className="arow-when">{formatDate(ach.dateEarned)}</span>}
         </div>
       </div>
 
@@ -139,18 +116,17 @@ function AchievementRow({ ach, totalPlayersCasual, totalPlayersHardcore, extAch,
           }} />
           <div className="w-[44px] shrink-0 flex items-center justify-center">
             {friendUser === null ? (
-              <Loader size={10} className="animate-spin" style={{ color: 'var(--ink-3)' }} />
+              <Loader size={12} className="animate-spin" style={{ color: 'var(--ink-3)' }} />
             ) : (
               <img
                 src={`${MEDIA_URL}/Badge/${ach.badgeName || '00001'}.png`}
-                alt={ach.title}
+                alt={`${friendUser}: ${friendAch?.dateEarned ? 'unlocked' : 'locked'}`}
                 className={`w-7 h-7 rounded-[2px] border border-well object-cover ${friendAch?.dateEarned ? '' : 'grayscale brightness-40'}`}
               />
             )}
           </div>
         </>
       )}
-
     </div>
   );
 }
@@ -325,9 +301,23 @@ function GameApp() {
     const t = params.get('tab');
     return ['achievements', 'details', 'leaderboards', 'community', 'hashes', 'poc'].includes(t) ? t : 'achievements';
   });
-  const [filter, setFilter]     = useState('all');          // all | unlocked | locked
-  const [typeFilter, setTypeFilter] = useState('all');      // all | progression | win_condition | missable
-  const [sort, setSort]         = useState('order');        // order | points | date
+  // The list's view lives in the URL (?show= &type= &sort=), so Back from an achievement returns to the same list
+  const fromUrl = (key, allowed) => allowed.includes(params.get(key)) ? params.get(key) : allowed[0];
+  const [filter, setFilterState]         = useState(() => fromUrl('show', ['all', 'unlocked', 'locked']));
+  const [typeFilter, setTypeFilterState] = useState(() => fromUrl('type', ['all', 'progression', 'missable']));
+  const [sort, setSortState]             = useState(() => fromUrl('sort', ['order', 'points', 'date']));
+  const inUrl = (key, fallback, set) => value => {
+    set(value);
+    const url = new URL(window.location.href);
+    if (value === fallback) url.searchParams.delete(key); else url.searchParams.set(key, value);
+    history.replaceState(null, '', url.toString());
+  };
+  const setFilter     = inUrl('show', 'all', setFilterState);
+  const setTypeFilter = inUrl('type', 'all', setTypeFilterState);
+  const setSort       = inUrl('sort', 'order', setSortState);
+  const [tabErrors, setTabErrors] = useState({});           // tab id → the error its request ended with
+  const failTab  = (id, err) => setTabErrors(prev => ({ ...prev, [id]: err }));
+  const retryTab = id => setTabErrors(prev => ({ ...prev, [id]: undefined }));
   const [hashes, setHashes]     = useState(null);
   const [loadingHashes, setLoadingHashes] = useState(false);
   const [gameProgression, setGameProgression] = useState(null);
@@ -363,7 +353,7 @@ function GameApp() {
 
   useEffect(() => {
     if (!creds) { handleAuthError(); return; }
-    if (!gameId) { setError('No game ID provided.'); setLoading(false); return; }
+    if (!gameId) { setError({ title: 'No game picked', text: 'This link has no game number in it. Find the game from the consoles list or the search.', noRetry: true }); setLoading(false); return; }
 
     Promise.all([
       getGameInfoAndUserProgress(creds.username, creds.apiKey, { u: creds.username, g: gameId }),
@@ -371,7 +361,7 @@ function GameApp() {
       getActiveClaims(creds.username, creds.apiKey),
     ])
       .then(([data, ext, claims]) => {
-        if (!data) { setError('Game not found.'); return; }
+        if (!data?.title) { setError({ title: `No game numbered ${gameId}`, text: "RetroAchievements has no game with this number, or it was removed.", noRetry: true }); return; }
         setGame(data);
         setGameExtended(ext);
         setActiveClaims(claims.filter(c => String(c.gameId) === String(gameId)));
@@ -384,22 +374,22 @@ function GameApp() {
       })
       .catch(err => {
         if (err.message === 'AUTH_ERROR') handleAuthError();
-        else setError('Failed to load game data.');
+        else setError({ title: "This game didn't load", error: err });
       })
       .finally(() => setLoading(false));
   }, [gameId]);
 
   useEffect(() => {
-    if (tab !== 'hashes' || hashes !== null || loadingHashes || !gameId || !creds) return;
+    if (tab !== 'hashes' || hashes !== null || loadingHashes || tabErrors.hashes || !gameId || !creds) return;
     setLoadingHashes(true);
     getGameHashes(creds.username, creds.apiKey, { i: gameId })
       .then(data => setHashes(data))
-      .catch(err => { if (err.message === 'AUTH_ERROR') handleAuthError(); else setHashes([]); })
+      .catch(err => { if (err.message === 'AUTH_ERROR') handleAuthError(); else failTab('hashes', err); })
       .finally(() => setLoadingHashes(false));
-  }, [tab, gameId]);
+  }, [tab, gameId, tabErrors.hashes]);
 
   useEffect(() => {
-    if (tab !== 'community' || communityMasters !== null || loadingCommunity || !gameId || !creds) return;
+    if (tab !== 'community' || communityMasters !== null || loadingCommunity || tabErrors.community || !gameId || !creds) return;
     setLoadingCommunity(true);
     Promise.all([
       getGameRankAndScore(creds.username, creds.apiKey, { g: gameId, t: 1 }),
@@ -411,9 +401,9 @@ function GameApp() {
         setCommentsTotal(comments.total);
         setCommentsOffset(25);
       })
-      .catch(err => { if (err.message === 'AUTH_ERROR') handleAuthError(); })
+      .catch(err => { if (err.message === 'AUTH_ERROR') handleAuthError(); else failTab('community', err); })
       .finally(() => setLoadingCommunity(false));
-  }, [tab, gameId]);
+  }, [tab, gameId, tabErrors.community]);
 
   async function loadMoreComments() {
     if (!creds || loadingMoreComments) return;
@@ -430,7 +420,7 @@ function GameApp() {
   }
 
   useEffect(() => {
-    if (tab !== 'leaderboards' || leaderboards !== null || loadingLeaderboards || !gameId || !creds) return;
+    if (tab !== 'leaderboards' || leaderboards !== null || loadingLeaderboards || tabErrors.leaderboards || !gameId || !creds) return;
     setLoadingLeaderboards(true);
     Promise.all([
       getGameLeaderboards(creds.username, creds.apiKey, { i: gameId }),
@@ -446,9 +436,9 @@ function GameApp() {
         }
         setUserLbMap(map);
       })
-      .catch(err => { if (err.message === 'AUTH_ERROR') handleAuthError(); })
+      .catch(err => { if (err.message === 'AUTH_ERROR') handleAuthError(); else failTab('leaderboards', err); })
       .finally(() => setLoadingLeaderboards(false));
-  }, [tab, gameId]);
+  }, [tab, gameId, tabErrors.leaderboards]);
 
   async function toggleBoard(boardId) {
     if (expandedBoardId === boardId) { setExpandedBoardId(null); return; }
@@ -544,7 +534,23 @@ function GameApp() {
   const tabIds = ['achievements', 'details', 'leaderboards', 'community', 'hashes', ...(pocSubset ? ['poc'] : [])];
   useSwipeTabs(tabContentRef, tabIds, tab, switchTab, !loading && !error && !!game);
 
+  // The compact header (.gstrip) shows once the tab bar is pinned under it, i.e. the real header has scrolled away
+  const tabBarRef = useRef(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (!game || loading) return;
+    const check = () => {
+      const bar = tabBarRef.current;
+      if (bar) setStuck(bar.getBoundingClientRect().top <= (parseFloat(getComputedStyle(bar).top) || 0) + 1);
+    };
+    check();
+    window.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    return () => { window.removeEventListener('scroll', check); window.removeEventListener('resize', check); };
+  }, [game, loading]);
+
   const parsed   = useMemo(() => game ? parseTitle(game.title) : null, [game]);
+  const shownTitle = parsed ? (parsed.isSubset && parsed.subsetName) || parsed.baseTitle || game.title : '';
   const achList  = useMemo(() => game ? Object.values(game.achievements) : [], [game]);
 
   const pocCheckpoints = useMemo(
@@ -640,18 +646,12 @@ function GameApp() {
         </div>
       )}
 
-      {error && (
-        <div className="flex-1 flex items-center justify-center">
-          <div className="flex items-center gap-2 text-hc text-[12px]">
-            <AlertCircle size={16} /> {error}
-          </div>
-        </div>
-      )}
+      {error && <ErrorState title={error.title} error={error.error} text={error.text} onRetry={error.noRetry ? null : undefined} href="../console/" hrefLabel="Browse consoles" />}
 
       {game && !loading && (
-        <>
-          {/* ── Hero ── */}
-          <div className="phead">
+        <main className="flex-1 flex flex-col min-w-0">
+          {/* ── Header: the entry's number, name and console, then progress as one line ── */}
+          <header className="phead ghead">
             {/* Background: the game's art blurred (doc-012); plain charcoal if none loads */}
             {(() => {
               const isFallback = img => !img || img.includes('000002');
@@ -660,88 +660,8 @@ function GameApp() {
                           || parentGame?.imageIngame || parentGame?.imageTitle;
               return heroBg ? <ArtBg urls={[getMediaUrl(heroBg)]} variant="art-header" /> : null;
             })()}
-            <div className="relative max-w-4xl mx-auto px-4 md:px-8 pt-8 pb-4 md:pt-5">
-              <div className="flex gap-4 items-start">
-
-                {/* Icon */}
-                <div className={`phead-av game !w-16 !h-16 md:!w-20 md:!h-20 ${['mastered', 'completed'].includes(game.highestAwardKind) ? 'mastered' : game.highestAwardKind?.startsWith('beaten') ? 'beaten' : ''}`}>
-                  <img src={getMediaUrl(game.imageIcon)} alt={game.title} />
-                </div>
-
-                {/* Info */}
-                <div className="flex-1 min-w-0">
-                  {/* Dex number: the RA game ID, in the pixel face (doc-012) */}
-                  <div className="dex-no lg art-shadow mb-1.5">Dex No.<b>{gameId}</b></div>
-                  <div className="flex items-start gap-2 flex-wrap mb-1">
-                    <h1 className="text-[18px] md:text-[22px] font-semibold text-ink leading-tight art-shadow">
-                      {parsed?.baseTitle || game.title}
-                    </h1>
-                    {parsed?.tags?.map(tag => {
-                      const tc = TILDE_TAG_COLORS[tag] || TILDE_TAG_COLORS['Prototype'];
-                      return (
-                        <span key={tag} className="shrink-0 mt-1" style={{
-                          fontSize: '8px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em',
-                          padding: '2px 6px', borderRadius: '2px',
-                          border: `1px solid ${tc.border}`, background: tc.bg, color: tc.color,
-                        }}>
-                          {tag}
-                        </span>
-                      );
-                    })}
-                    {activeClaims.length > 0 && (
-                      <span className="text-[10px] font-bold uppercase tracking-[0.07em] px-1.5 py-[2px] rounded-[2px] border shrink-0 mt-1"
-                        style={{ color: 'var(--gold)', borderColor: 'rgb(var(--c-gold) / 0.3)', background: 'rgb(var(--c-gold) / 0.1)' }}>
-                        In Dev
-                      </span>
-                    )}
-                    {award && (
-                      <span
-                        className="text-[10px] font-bold uppercase tracking-[0.07em] px-1.5 py-[2px] rounded-[2px] flex items-center gap-1 shrink-0 mt-1"
-                        style={{ color: award.color, background: `color-mix(in srgb, ${award.color} 9.4%, transparent)`, border: `1px solid color-mix(in srgb, ${award.color} 26.7%, transparent)` }}
-                      >
-                        <award.Icon size={9} /> {award.label}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* A subset: the tag beside its name, on one line */}
-                  {parsed?.isSubset && (
-                    <div className="flex items-center gap-1.5 mb-1.5 min-w-0">
-                      <span className="text-[10px] font-bold uppercase tracking-[0.07em] px-1.5 py-[1px] rounded-[2px] border border-gold/30 bg-gold/10 text-gold-dim shrink-0">Subset</span>
-                      {parsed.subsetName && <span className="text-[11px] text-gold-dim truncate">{parsed.subsetName}</span>}
-                    </div>
-                  )}
-
-                  {parsed?.isSubset && parentGame && (
-                    <div className="flex items-center gap-1.5 mb-2 bg-black/40 backdrop-blur-sm rounded-[3px] px-1.5 py-[3px] w-fit max-w-full">
-                      <img src={getMediaUrl(parentGame.imageIcon)} alt={parentGame.title}
-                        className="w-4 h-4 rounded-[2px] border border-well object-cover shrink-0 bg-black" />
-                      <span className="text-[10px] text-ink-2 shrink-0">Subset of</span>
-                      <a href={`?id=${game.parentGameId}`}
-                        className="text-[10px] text-ink hover:text-ink transition-colors truncate max-w-[200px]">
-                        {parseTitle(parentGame.title).baseTitle}
-                      </a>
-                    </div>
-                  )}
-
-                  {/* One meta line: console, RA link, and the mode once anything is unlocked */}
-                  <div className="flex items-center gap-x-1.5 gap-y-1.5 flex-wrap text-[10px]">
-                    <span className="flex items-center gap-1 text-accent"><Gamepad2 size={10} className="shrink-0" />{game.consoleName}</span>
-                    <span className="text-ink-3 select-none">·</span>
-                    <a href={`${SITE_URL}/game/${gameId}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-ink-3 hover:text-accent transition-colors"><ExternalLink size={10} className="shrink-0" />RA</a>
-                    {unlockedCount > 0 && (game.numAwardedToUserHardcore > 0
-                      ? <span className="font-bold uppercase tracking-[0.07em] px-1.5 py-[1px] rounded-[2px] border border-gold/40 text-gold bg-well/60 flex items-center gap-1"><Flame size={10} />Hardcore</span>
-                      : <span className="font-bold uppercase tracking-[0.07em] px-1.5 py-[1px] rounded-[2px] border border-line-2 text-ink-2 bg-well/60 flex items-center gap-1"><Feather size={10} />Softcore</span>)}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* ── Dex record (Cheevodex's own, CHV-040): completion ring, the numbers as index lines,
-                 and the progression path as diamonds on a line ── */}
             {(() => {
-              const done = completionPct >= 100;
-              const color = done ? 'var(--gold)' : 'var(--accent)';
+              const started = unlockedCount > 0, done = completionPct >= 100;
               const prog = achList.filter(a => a.type === 'progression' || a.type === 'win_condition');
               const progDone = prog.filter(a => !!a.dateEarned).length;
               const MAX = 20;
@@ -758,44 +678,71 @@ function GameApp() {
                 }
               }
               const lit = marks.filter(m => m === 'on').length;
-              const rows = [
-                { k: 'Achievements', v: <>{unlockedCount}<em>/{achList.length}</em></>, c: 'var(--accent)' },
-                { k: 'Points', v: <>{earnedPoints.toLocaleString()}<em>/{totalPoints.toLocaleString()}</em></>, c: 'var(--gold)' },
-                playtime ? { k: 'Played', v: playtime } : { k: 'Players', v: game.numDistinctPlayersCasual.toLocaleString() },
-              ];
+              const tag = (color, children) => <span className="gh-tag" style={{ '--c': color }}>{children}</span>;
               return (
-                <div className="relative max-w-4xl mx-auto px-4 md:px-8 pb-4">
-                  <div className="drec">
-                    <div className="drec-top">
-                      <div className={`dring ${done ? 'full' : ''}`} style={{ '--p': Math.min(100, completionPct), '--c': color, '--s': '68px', '--w': '6px' }}
-                        role="img" aria-label={`${Math.floor(completionPct)}% complete`}>
-                        <b style={{ fontSize: 20 }}>{Math.floor(completionPct)}<small>%</small></b>
-                      </div>
-                      <div className="dledger">
-                        {rows.map(r => (
-                          <div key={r.k} className="dl-row">
-                            <span className="dl-k">{r.k}</span><span className="dl-dots" />
-                            <span className="dl-v" style={r.c ? { color: r.c } : undefined}>{r.v}</span>
-                          </div>
-                        ))}
+                <div className="gh-in">
+                  <div className="gh-nav">
+                    <BackLink href={game.consoleId ? `../console/?id=${game.consoleId}` : '../profile/'} />
+                    {/* Dex number: the RA game ID, in the pixel face (doc-012) */}
+                    <span className="dex-no lg art-shadow">Dex No.<b>{gameId}</b></span>
+                    <a href={`${SITE_URL}/game/${gameId}`} target="_blank" rel="noreferrer" className="gh-ra art-shadow" aria-label="View on RetroAchievements">RA<ExternalLink size={12} /></a>
+                  </div>
+
+                  <div className="gh-id">
+                    <div className={`phead-av game ${['mastered', 'completed'].includes(game.highestAwardKind) ? 'mastered' : game.highestAwardKind?.startsWith('beaten') ? 'beaten' : ''}`}>
+                      <img src={getMediaUrl(game.imageIcon)} alt="" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h1 className="art-shadow">{shownTitle}</h1>
+                      {/* A subset is named by its own name; the game it belongs to sits under it */}
+                      {parsed?.isSubset && parsed.subsetName && (
+                        <div className="gh-of art-shadow">
+                          {parentGame && <img src={getMediaUrl(parentGame.imageIcon)} alt="" />}
+                          <span>Subset of</span>
+                          {/* RA's subset titles carry the game's name, so it shows even before (or without) the parent's own data */}
+                          <a href={game.parentGameId ? `?id=${game.parentGameId}` : undefined}>{parentGame ? parseTitle(parentGame.title).baseTitle : parsed.baseTitle}</a>
+                        </div>
+                      )}
+                      <div className="gh-meta">
+                        <a href={`../console/?id=${game.consoleId}`} className="gh-con art-shadow"><Gamepad2 size={12} />{game.consoleName}</a>
+                        {award && tag(award.color, <><award.Icon size={10} />{award.label}</>)}
+                        {activeClaims.length > 0 && tag('var(--gold)', 'In dev')}
+                        {parsed?.tags?.map(t => {
+                          const tc = TILDE_TAG_COLORS[t] || TILDE_TAG_COLORS['Prototype'];
+                          return <span key={t} className="gh-tag" style={{ borderColor: tc.border, background: tc.bg, color: tc.color }}>{t}</span>;
+                        })}
                       </div>
                     </div>
-                    {marks.length > 0 && (
-                      <div className="dpath">
-                        <span className="dpath-l"><Trophy size={12} className="text-gold" />Progression</span>
-                        <span className="dpath-t" style={{ '--done': marks.length > 1 ? `calc((100% - 8px) * ${Math.max(0, lit - 1) / (marks.length - 1)})` : '0%' }}>
-                          {marks.map((m, i) => <i key={i} className={m} />)}
-                        </span>
-                        <span className="dpath-n">{progDone}<span>/{prog.length}</span></span>
-                      </div>
-                    )}
                   </div>
-                  {/* The dex's facts, like the summary box at the top of a guide entry: one line on phones, labelled from md */}
-                  {(() => {
-                    const rel = game.released ? (formatDate(game.released) && !formatDate(game.released).includes('Invalid') ? formatDate(game.released) : game.released) : null;
-                    const facts = [game.developer, game.genre, rel, game.numDistinctPlayersCasual ? `${game.numDistinctPlayersCasual.toLocaleString()} players` : null].filter(Boolean);
-                    return facts.length > 0 && <p className="md:hidden mt-2.5 px-0.5 text-[11.5px] text-ink-2 leading-snug art-shadow">{facts.join(' · ')}</p>;
-                  })()}
+
+                  {achList.length > 0 && (
+                    <div className={`gh-prog ${done ? 'full' : ''}`}>
+                      <div className="gh-nums">
+                        {started && <b className="gh-pct num">{Math.floor(completionPct)}<small>%</small></b>}
+                        <span className="gh-n"><b className="num">{unlockedCount}</b><i className="num">/{achList.length}</i></span>
+                        <span className="gh-n pts"><b className="num">{earnedPoints.toLocaleString()}</b><i className="num">/{totalPoints.toLocaleString()}</i> pts</span>
+                        <span className="gh-side">
+                          {started
+                            ? <>{playtime && <span className="num">{playtime}</span>}
+                                {game.numAwardedToUserHardcore > 0
+                                  ? <span className="text-gold" title="Hardcore"><Flame size={12} /><span className="gh-mode">Hardcore</span></span>
+                                  : <span title="Softcore"><Feather size={12} /><span className="gh-mode">Softcore</span></span>}</>
+                            : <span><Users size={12} />{game.numDistinctPlayersCasual.toLocaleString()} players</span>}
+                        </span>
+                      </div>
+                      {started && <div className="gh-bar" role="img" aria-label={`${Math.floor(completionPct)}% complete`}><u style={{ width: `${Math.min(100, completionPct)}%` }} /></div>}
+                      {marks.length > 0 && (
+                        <div className="dpath">
+                          <span className="dpath-l"><Trophy size={12} className="text-gold" />Progression</span>
+                          <span className="dpath-t" style={{ '--done': marks.length > 1 ? `calc((100% - 8px) * ${Math.max(0, lit - 1) / (marks.length - 1)})` : '0%' }}>
+                            {marks.map((m, i) => <i key={i} className={m} />)}
+                          </span>
+                          <span className="dpath-n">{progDone}<span>/{prog.length}</span></span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {/* The dex's facts, labelled, from md; phones have them in the Info tab */}
                   <dl className="dsum hidden md:grid">
                     {[
                       ['Developer', game.developer],
@@ -808,7 +755,7 @@ function GameApp() {
                 </div>
               );
             })()}
-          </div>
+          </header>
 
           {/* ── Claims banner ── */}
           {activeClaims.length > 0 && (
@@ -830,8 +777,18 @@ function GameApp() {
             </div>
           )}
 
+          {/* ── Compact header: the game's name and progress, pinned above the tabs once the header is gone ── */}
+          <div className={`gstrip ${stuck ? 'on' : ''} ${completionPct >= 100 ? 'full' : ''}`} aria-hidden="true">
+            <div className="gstrip-in" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+              <img src={getMediaUrl(game.imageIcon)} alt="" />
+              <span className="gstrip-t"><b>{shownTitle}</b><span className="dex-no">Dex No.<b>{gameId}</b></span></span>
+              {achList.length > 0 && <span className="gstrip-n num"><b>{Math.floor(completionPct)}%</b> {unlockedCount}/{achList.length}</span>}
+            </div>
+            <u style={{ width: `${Math.min(100, completionPct)}%` }} />
+          </div>
+
           {/* ── Tab bar (assets/tabs.js) ── */}
-          <TabBar className="md:top-[26px] px-2 md:px-[max(1.375rem,calc((100%_-_56rem)/2_+_1.375rem))]" active={tab} onChange={switchTab} tabs={[
+          <TabBar barRef={tabBarRef} className="gtabs px-2 md:px-[max(1.375rem,calc((100%_-_56rem)/2_+_1.375rem))]" active={tab} onChange={switchTab} tabs={[
             { id: 'achievements', label: 'Achievements', count: achList.length, icon: <Trophy size={15} /> },
             { id: 'details',      label: 'Info',         icon: <Info size={15} /> },
             { id: 'leaderboards', label: 'Leaderboards', icon: <ListOrdered size={15} /> },
@@ -848,8 +805,8 @@ function GameApp() {
               {difficulty && (
                 <div className="mb-3 bg-box border border-line rounded-[3px] p-2.5">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="text-[10px] uppercase tracking-wider text-ink-3">Difficulty curve</span>
-                    <span className="text-[10px] text-ink-3 ml-auto">share of {game.numDistinctPlayersCasual.toLocaleString()} players who unlocked each</span>
+                    <span className="text-[11px] uppercase tracking-wider text-ink-3">Difficulty curve</span>
+                    <span className="text-[11px] text-ink-3 ml-auto">share of {game.numDistinctPlayersCasual.toLocaleString()} players who unlocked each</span>
                   </div>
                   {/* Columns are capped at 46px and centred rather than stretched across the
                       card — filling the width rendered them as 157×40px slabs with no readable
@@ -867,10 +824,10 @@ function GameApp() {
                             <div style={{ height: `${b.total ? (b.unlocked / b.total) * 100 : 0}%`, background: b.color }} />
                           </div>
                         </div>
-                        <span className="text-[10px] tabular-nums leading-none" style={{ color: b.unlocked > 0 ? b.color : 'var(--ink-3)' }}>
+                        <span className="text-[11px] tabular-nums leading-none" style={{ color: b.unlocked > 0 ? b.color : 'var(--ink-3)' }}>
                           {b.unlocked}<span className="text-ink-3">/{b.total}</span>
                         </span>
-                        <span className="text-[7px] uppercase tracking-wider text-ink-3 text-center w-full" style={{ lineHeight: 1.15 }}>{b.label}</span>
+                        <span className="text-[10px] text-ink-3 text-center w-full" style={{ lineHeight: 1.15 }}>{b.label}</span>
                       </div>
                     ))}
                   </div>
@@ -925,7 +882,7 @@ function GameApp() {
                       <div className="fixed inset-0 z-40" onClick={() => setShowFriendPicker(false)} />
                       <div className="absolute top-full right-0 z-50 mt-1 w-56 bg-bar border border-line rounded-[3px] shadow-2xl overflow-hidden">
                         {!followingList || followingList.length === 0 ? (
-                          <div className="px-3 py-4 text-[10px] text-ink-3 text-center">
+                          <div className="px-3 py-4 text-[11px] text-ink-3 text-center">
                             {loadingFollowing ? 'Loading…' : 'No following found.'}
                           </div>
                         ) : (
@@ -960,7 +917,7 @@ function GameApp() {
                     onError={e => { e.currentTarget.style.visibility = 'hidden'; }}
                   />
                   <div className="flex-1 min-w-0">
-                    <div className="text-[10px] uppercase tracking-wider text-ink-3">Comparing with</div>
+                    <div className="text-[11px] uppercase tracking-wider text-ink-3">Comparing with</div>
                     <div className="text-[11px] font-semibold text-gold truncate">{selectedFriend.user}</div>
                     {!loadingFriendData && friendAchMap.size > 0 && (() => {
                       const total = achList.length;
@@ -974,7 +931,7 @@ function GameApp() {
                             <div className="absolute top-0 left-0 h-full rounded-full bg-ink-2" style={{ width: `${scPct}%` }} />
                             <div className="absolute top-0 left-0 h-full rounded-full bg-gold" style={{ width: `${hcPct}%` }} />
                           </div>
-                          <span className="text-[10px] shrink-0 tabular-nums" style={{ color: hcPct > 0 ? 'var(--gold)' : 'var(--ink-2)' }}>
+                          <span className="text-[11px] shrink-0 tabular-nums" style={{ color: hcPct > 0 ? 'var(--gold)' : 'var(--ink-2)' }}>
                             {(hcPct > 0 ? hcPct : scPct).toFixed(1)}%
                           </span>
                         </div>
@@ -984,8 +941,8 @@ function GameApp() {
                   {loadingFriendData && <Loader size={10} className="animate-spin shrink-0" style={{ color: 'var(--ink-3)' }} />}
                   <button type="button"
                     onClick={() => { setSelectedFriend(null); setFriendGameData(null); const u = new URL(window.location.href); u.searchParams.delete('compare'); history.replaceState(null, '', u.toString()); }}
-                    className="text-ink-3 hover:text-ink transition-colors shrink-0">
-                    <X size={13} />
+                    aria-label="Stop comparing" className="grid place-items-center w-8 h-8 -mr-1.5 text-ink-3 hover:text-ink transition-colors shrink-0">
+                    <X size={15} />
                   </button>
                 </div>
               )}
@@ -994,7 +951,8 @@ function GameApp() {
               <div className="flex flex-col gap-1.5">
                 {filteredSorted.length === 0 ? (
                   <div className="py-10 text-center text-[11px] text-ink-3">
-                    {achList.length === 0 ? 'This game has no achievements yet.' : 'No achievements match this filter.'}
+                    {achList.length === 0 ? 'This game has no achievements yet.' : 'No achievements match these filters.'}
+                    {achList.length > 0 && <div className="mt-3"><button type="button" className="fchip" onClick={() => { setFilter('all'); setTypeFilter('all'); }}>Clear filters</button></div>}
                   </div>
                 ) : (() => {
                   const row = ach => (
@@ -1003,7 +961,6 @@ function GameApp() {
                       ach={ach}
                       totalPlayersCasual={game.numDistinctPlayersCasual}
                       totalPlayersHardcore={game.numDistinctPlayersHardcore}
-                      extAch={gameExtended?.achievements?.[ach.id]}
                       friendUser={selectedFriend ? selectedFriend.user : undefined}
                       friendAch={selectedFriend ? (loadingFriendData ? null : friendAchMap.get(ach.id)) : undefined}
                     />
@@ -1088,7 +1045,7 @@ function GameApp() {
                           className="block rounded-[2px] border border-line overflow-hidden hover:border-ink-3 transition-colors bg-bar">
                           <img src={getMediaUrl(m.src)} alt={m.label} className="w-full object-cover" />
                         </a>
-                        <span className="text-[10px] text-ink-3 uppercase tracking-wider text-center">{m.label}</span>
+                        <span className="text-[11px] text-ink-3 uppercase tracking-wider text-center">{m.label}</span>
                       </div>
                     ))}
                   </div>
@@ -1119,7 +1076,7 @@ function GameApp() {
                   <div className="flex items-center gap-2 pb-2 mb-3 border-b border-line">
                     <span className="sec-mark" />
                     <span className="sec-t">Time to Beat</span>
-                    <span className="text-[10px] text-ink-3 ml-1">median</span>
+                    <span className="text-[11px] text-ink-3 ml-1">median</span>
                   </div>
                   <div className="sledger dledger info-lines">
                     {[
@@ -1150,6 +1107,7 @@ function GameApp() {
                     { label: 'Publisher',  value: game.publisher,     icon: <BookOpen size={12} /> },
                     { label: 'Genre',      value: game.genre,         icon: <Tag      size={12} /> },
                     { label: 'Released',   value: fmtReleased(game.released), icon: <Calendar size={12} /> },
+                    { label: 'Players',    value: game.numDistinctPlayersCasual ? game.numDistinctPlayersCasual.toLocaleString() : null, icon: <Users size={12} /> },
                     gameExtended?.updated
                       ? { label: 'Set updated', value: formatDate(gameExtended.updated), icon: <Calendar size={12} /> }
                       : null,
@@ -1201,8 +1159,9 @@ function GameApp() {
               )}
 
               {leaderboards && leaderboards.length === 0 && (
-                <div className="py-8 text-center text-[11px] text-ink-3">No leaderboards for this game.</div>
+                <div className="py-8 text-center text-[12px] text-ink-3">No leaderboards for this game.</div>
               )}
+              {tabErrors.leaderboards && <ErrorState as="h2" title="Leaderboards didn't load" error={tabErrors.leaderboards} onRetry={() => retryTab('leaderboards')} />}
 
               {leaderboards && leaderboards.length > 0 && (
                 <div className="flex flex-col md:flex-row gap-5 md:items-start">
@@ -1217,7 +1176,7 @@ function GameApp() {
                       <div className="bg-box border border-line rounded-[2px] divide-y divide-line overflow-y-auto max-h-[220px]">
                         {topScorers.map((s, i) => (
                           <div key={s.ulid || s.user} className="flex items-center gap-3 px-3 py-2">
-                            <span className="text-[10px] font-bold w-5 text-right shrink-0"
+                            <span className="text-[11px] font-bold w-5 text-right shrink-0"
                               style={{ color: i === 0 ? 'var(--gold)' : i === 1 ? 'var(--ink-2)' : i === 2 ? 'var(--bronze)' : 'var(--ink-3)' }}>
                               #{i + 1}
                             </span>
@@ -1258,7 +1217,7 @@ function GameApp() {
                             <div className="flex items-start justify-between gap-2 mb-1">
                               <span className="text-[12px] font-medium text-ink leading-snug">{lb.title}</span>
                               <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-[2px] rounded-sm border"
+                                <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-[2px] rounded-sm border"
                                   style={{ color: fmtColor, borderColor: `color-mix(in srgb, ${fmtColor} 25.1%, transparent)`, background: `color-mix(in srgb, ${fmtColor} 7.8%, transparent)` }}>
                                   {({ SCORE: 'Score', TIME: 'Time', TIMESECS: 'Time (s)', MILLISECS: 'Time (ms)', VALUE: 'Value' })[lb.format] ?? lb.format}
                                 </span>
@@ -1266,17 +1225,17 @@ function GameApp() {
                               </div>
                             </div>
                             {lb.description && (
-                              <p className="text-[10px] text-ink-3 leading-snug mb-1.5">{lb.description}</p>
+                              <p className="text-[11px] text-ink-3 leading-snug mb-1.5">{lb.description}</p>
                             )}
                             <div className="flex items-center justify-between gap-2 flex-wrap">
                               {userEntry ? (
-                                <span className="text-[10px] px-1.5 py-[2px] rounded-sm border"
+                                <span className="text-[11px] px-1.5 py-[2px] rounded-sm border"
                                   style={{ color: 'var(--aqua)', borderColor: 'rgb(var(--c-aqua) / 0.3)', background: 'rgb(var(--c-aqua) / 0.08)' }}>
                                   Your Entry: #{userEntry.rank} · {userEntry.formattedScore}
                                 </span>
                               ) : <span />}
                               {lb.topEntry && (
-                                <span className="text-[10px] text-ink-3">
+                                <span className="text-[11px] text-ink-3">
                                   👑 {lb.topEntry.user} · {lb.topEntry.formattedScore}
                                 </span>
                               )}
@@ -1302,7 +1261,7 @@ function GameApp() {
                                       <div key={e.ulid || e.user}
                                         className={`flex items-center gap-3 px-3 py-2 border-l-[3px] ${isMe ? 'bg-box-hi' : ''}`}
                                         style={{ borderLeftColor: isMe ? 'var(--aqua)' : 'transparent' }}>
-                                        <span className="text-[10px] font-bold w-5 text-right shrink-0 text-ink-3">#{e.rank}</span>
+                                        <span className="text-[11px] font-bold w-5 text-right shrink-0 text-ink-3">#{e.rank}</span>
                                         <img src={e.userPic ? getMediaUrl(e.userPic) : `${MEDIA_URL}/UserPic/${e.user}.png`} alt={e.user}
                                           className="w-6 h-6 rounded-full border border-line bg-bar object-cover shrink-0" />
                                         <a href={`../profile/?u=${e.user}`}
@@ -1311,7 +1270,7 @@ function GameApp() {
                                           {e.user}
                                         </a>
                                         <span className="text-[11px] font-bold text-gold">{e.formattedScore}</span>
-                                        <span className="text-[10px] text-ink-3 shrink-0">{formatDate(e.dateSubmitted)}</span>
+                                        <span className="text-[11px] text-ink-3 shrink-0">{formatDate(e.dateSubmitted)}</span>
                                       </div>
                                     );
                                   })}
@@ -1349,6 +1308,8 @@ function GameApp() {
                 </div>
               )}
 
+              {tabErrors.community && <ErrorState as="h2" title="Community didn't load" error={tabErrors.community} onRetry={() => retryTab('community')} />}
+
               {!loadingCommunity && communityMasters !== null && (
                 <div className="flex flex-col md:flex-row gap-5 md:items-start">
 
@@ -1372,7 +1333,7 @@ function GameApp() {
                             <div className="flex-1 min-w-0">
                               <a href={`../profile/?u=${m.user}`}
                                 className="block text-[11px] font-medium text-gold hover:text-gold-hi transition-colors truncate">{m.user}</a>
-                              <span className="text-[10px] text-ink-3">{formatTimeAgo(m.lastAward)}</span>
+                              <span className="text-[11px] text-ink-3">{formatTimeAgo(m.lastAward)}</span>
                             </div>
                           </div>
                         ))}
@@ -1407,7 +1368,7 @@ function GameApp() {
                               <div className="flex items-baseline gap-2 mb-1">
                                 <a href={`../profile/?u=${c.user}`}
                                   className="text-[11px] font-medium text-gold hover:text-gold-hi transition-colors shrink-0">{c.user}</a>
-                                <span className="text-[10px] text-ink-3">{formatTimeAgo(c.submitted)}</span>
+                                <span className="text-[11px] text-ink-3">{formatTimeAgo(c.submitted)}</span>
                               </div>
                               <p className="text-[11px] text-ink leading-snug break-words">{c.commentText}</p>
                             </div>
@@ -1448,6 +1409,7 @@ function GameApp() {
                   <Loader size={14} className="animate-spin" /> Loading hashes…
                 </div>
               )}
+              {tabErrors.hashes && <ErrorState as="h2" title="Hashes didn't load" error={tabErrors.hashes} onRetry={() => retryTab('hashes')} />}
               {hashes && hashes.length === 0 && (
                 <div className="py-8 text-center text-[11px] text-ink-3">No hashes found for this game.</div>
               )}
@@ -1459,18 +1421,18 @@ function GameApp() {
                         <span className="text-[11px] text-ink leading-snug break-all">{h.name || '—'}</span>
                         {h.patchUrl && (
                           <a href={h.patchUrl} target="_blank" rel="noreferrer"
-                            className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-accent border border-accent/40 bg-accent/10 px-2 py-[2px] rounded-sm hover:bg-accent/20 transition-colors flex items-center gap-1">
+                            className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-accent border border-accent/40 bg-accent/10 px-2 py-[2px] rounded-sm hover:bg-accent/20 transition-colors flex items-center gap-1">
                             <ExternalLink size={9} /> Patch
                           </a>
                         )}
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <code className="text-[10px] text-ink-3 font-mono tracking-wider break-all">{h.md5}</code>
+                        <code className="text-[11px] text-ink-3 font-mono tracking-wider break-all">{h.md5}</code>
                         {h.labels.map(l => {
                           const lc = l.toLowerCase();
                           const color = lc === 'nointro' ? 'var(--accent)' : lc === 'rapatches' ? 'var(--gold)' : lc === 'unverified' ? 'var(--hc)' : 'var(--ink-2)';
                           return (
-                            <span key={l} className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-[1px] rounded-sm border"
+                            <span key={l} className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-[1px] rounded-sm border"
                               style={{ color, borderColor: `color-mix(in srgb, ${color} 25.1%, transparent)`, background: `color-mix(in srgb, ${color} 7.8%, transparent)` }}>{l}</span>
                           );
                         })}
@@ -1576,7 +1538,7 @@ function GameApp() {
             );
           })()}
           </div>
-        </>
+        </main>
       )}
 
       <style>{`
@@ -1595,7 +1557,7 @@ function GameApp() {
         }
         .pop-wrap:hover .pop-box { display: block; }
         .pop-name { font-size: 10px; color: var(--ink); font-weight: 600; margin-bottom: 2px; }
-        .pop-sub  { font-size: 10.5px; color: var(--ink-3); margin-bottom: 2px; }
+        .pop-sub  { font-size: 11px; color: var(--ink-3); margin-bottom: 2px; }
       `}</style>
 
       <Footer label={game ? `Cheevodex · ${parsed?.baseTitle || game.title} · ${game.consoleName}` : 'Cheevodex · Game'} raHref={`${SITE_URL}/game/${gameId}`} />

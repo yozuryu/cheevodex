@@ -23,9 +23,9 @@
   --c-line-soft:     36 35 33;  /* #242321 Soft divider */
   --c-line-faint:    31 30 28;  /* #1f1e1c Faintest divider */
   --c-ink:           232 229 223;  /* #e8e5df Primary text */
-  --c-ink-2:         155 150 142;  /* #9b968e Secondary text */
-  --c-ink-3:         95 91 85;  /* #5f5b55 Muted text, labels */
-  --c-ink-4:         70 67 63;  /* #46433f Faintest text, separators */
+  --c-ink-2:         184 179 171;  /* #b8b3ab Secondary text (7:1 or better on every surface) */
+  --c-ink-3:         142 137 129;  /* #8e8981 Muted text, labels (4.5:1 on page, box and box-hi) */
+  --c-ink-4:         70 67 63;  /* #46433f Separators and hover borders only, never text */
   --c-accent:        44 151 250;  /* #2c97fa RA blue: headings, rank, platforms, active tab, progress */
   --c-accent-hi:     108 184 255;  /* #6cb8ff Accent hover */
   --c-accent-edge:   44 151 250;  /* #2c97fa Avatar frame */

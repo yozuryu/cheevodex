@@ -8,7 +8,7 @@ import {
   getAllGamesFromDB, markAllGamesFullFetch,
 } from '../profile/utils/ra-api.js';
 import { words, withIni, makeSearcher } from '../assets/match.js';
-import { Topbar, Footer } from '../assets/ui.js';
+import { Topbar, Footer, ErrorState } from '../assets/ui.js';
 
 // ── Consoles: every console and its games, and one search over all of them ──────────────────────────────
 // The catalog is what this device has saved (IDB `games` / `consoles`); a console's list loads on demand,
@@ -172,7 +172,7 @@ function ConsolesApp() {
   // hidden match is worse than extra rows), With achievements while browsing a console's list
   const [achPick, setAchPick] = useState(['all', 'with', 'without'].includes(params.get('ach')) ? params.get('ach') : null);
   const [consoles, setConsoles] = useState(null);
-  const [consolesError, setConsolesError] = useState(false);
+  const [consolesError, setConsolesError] = useState(null);
   const [catalog, setCatalog] = useState(null);       // { [consoleId]: games[] } for the consoles saved here
   const [lastFullFetch, setLastFullFetch] = useState(null);
   const [completion, setCompletion] = useState(null);
@@ -196,7 +196,7 @@ function ConsolesApp() {
   // ── Data: the console list, what's saved, your progress ──
   useEffect(() => {
     if (!creds) { handleAuthError(); return; }
-    fetchConsoles(creds.username, creds.apiKey).then(setConsoles).catch(e => { if (e.message === 'AUTH_ERROR') handleAuthError(); else setConsolesError(true); });
+    fetchConsoles(creds.username, creds.apiKey).then(setConsoles).catch(e => { if (e.message === 'AUTH_ERROR') handleAuthError(); else setConsolesError(e); });
     getAllGamesFromDB().then(d => {
       const by = {};
       for (const id of Object.keys(d.consolesFetched || {})) if (d.consolesFetched[id]) by[id] = [];
@@ -439,7 +439,7 @@ function ConsolesApp() {
                 <a key={c.id} href={`?id=${c.id}`} onClick={e => { e.preventDefault(); openConsole(c.id); }} className={`cn-card ${st.kind}`}>
                   <ConsoleIcon c={c} />
                   <span className="cn-cmain">
-                    <span className="cn-cname">{c.name}</span>
+                    <span className="cn-cname">{c.name.replace(/\//g, '/\u200b')}</span>
                     <StateLine st={st} />
                   </span>
                   <CardAction st={st} name={c.name} onLoad={() => enqueue([c.id], { force: st.kind === 'failed' })} />
@@ -528,7 +528,7 @@ function ConsolesApp() {
           <h1 className="truncate">{current ? current.name : 'All consoles'}</h1>
           {current
             ? (curState.kind === 'loaded' ? <span className="cn-st"><b className="num">{n0(curState.count)}</b> games<span className="text-ink-4">·</span><b className="num">{n0(withSets)}</b> with sets</span> : <StateLine st={curState} />)
-            : <span className="cn-st"><b className="num">{n0(allGames.length)}</b> games<span className="text-ink-4">·</span>{consoles ? <><b className="num">{savedConsoles}</b> of {consoles.length} consoles</> : '…'}</span>}
+            : null}
         </div>
         <div className="shrink-0">{action}</div>
       </div>
@@ -564,7 +564,7 @@ function ConsolesApp() {
           {inside && <div className="cn-rail-col">{rail}</div>}
           <div className="min-w-0 flex flex-col gap-4">
             {header}
-            {consolesError && <div className="cn-none"><b>The console list didn't load.</b><button type="button" className="fchip" onClick={() => location.reload()}>Try again</button></div>}
+            {consolesError && <ErrorState as="h2" title="The console list didn't load" error={consolesError} />}
             <div className="flex flex-col gap-2">{searchBox}{(inside) && achChips}</div>
             {/* under the search, so loading never moves the field you're about to type in */}
             {loadBar}

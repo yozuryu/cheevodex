@@ -210,7 +210,7 @@
 
     /* Groups: an uppercase label, then the rows in one card */
     .mm-sec { display: flex; flex-direction: column; gap: 6px; }
-    .mm-label { padding: 0 4px; font-size: 10px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-3); }
+    .mm-label { padding: 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-3); }
     .mm-card { display: flex; flex-direction: column; background: var(--box-hi); border: 1px solid var(--line-soft); border-radius: 3px; overflow: hidden; }
     .mm-row {
       display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 12px;
@@ -238,7 +238,7 @@
       font: 600 13px var(--font); cursor: pointer; transition: background 0.12s;
     }
     .mm-out:hover, .mm-out:active { background: rgb(var(--c-hc) / 0.08); }
-    .mm-foot { padding: 0 4px; font-size: 10.5px; color: var(--ink-4); text-align: center; line-height: 1.5; }
+    .mm-foot { padding: 0 4px; font-size: 11px; color: var(--ink-3); text-align: center; line-height: 1.5; }
     @media (prefers-reduced-motion: reduce) { .msheet, .msheet-bd, .msheet.pop { animation: none; transition: none; } }
   `;
   document.head.appendChild(style);

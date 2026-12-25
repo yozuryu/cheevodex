@@ -4,7 +4,7 @@ import { Trophy, Crown, AlertTriangle, Lock, Flame, Feather, Gamepad2, Star, Tre
 import { MEDIA_URL, SITE_URL } from '../profile/utils/constants.js';
 import { parseTitle, formatDate, formatTimeAgo, getMediaUrl } from '../profile/utils/helpers.js';
 import { getCredentials, clearCredentials, getAchievementUnlocks, getGameInfoAndUserProgress, getComments } from '../profile/utils/ra-api.js';
-import { Topbar, Footer } from '../assets/ui.js';
+import { Topbar, Footer, ErrorState, BackLink } from '../assets/ui.js';
 import { TabBar } from '../assets/tabs.js';
 import { ArtBg } from '../assets/sheet.js';
 
@@ -48,6 +48,7 @@ function AchievementApp() {
     history.replaceState(null, '', '?' + sp.toString());
   }
   const [comments, setComments]             = useState(null);
+  const [commentsError, setCommentsError]   = useState(null);
   const [commentsTotal, setCommentsTotal]   = useState(0);
   const [commentsOffset, setCommentsOffset] = useState(0);
   const [loadingMoreComments, setLoadingMoreComments] = useState(false);
@@ -56,7 +57,7 @@ function AchievementApp() {
 
   useEffect(() => {
     if (!creds) { handleAuthError(); return; }
-    if (!achId) { setError('No achievement ID provided.'); setLoading(false); return; }
+    if (!achId) { setError(new Error('HTTP 404')); setLoading(false); return; }
 
     (async () => {
       try {
@@ -76,7 +77,7 @@ function AchievementApp() {
         }
       } catch (e) {
         if (e.message === 'AUTH_ERROR') handleAuthError();
-        else setError('Failed to load achievement.');
+        else setError(e);
       } finally {
         setLoading(false);
       }
@@ -85,7 +86,7 @@ function AchievementApp() {
 
   // ── Lazy-load comments when tab opens ────────────────────────────────────────
   useEffect(() => {
-    if ((activeTab !== 'comments' && activeTab !== 'changelog') || comments !== null || !achId) return;
+    if ((activeTab !== 'comments' && activeTab !== 'changelog') || comments !== null || commentsError || !achId) return;
     if (!creds) { handleAuthError(); return; }
     getComments(creds.username, creds.apiKey, { i: achId, t: 2, c: 25 })
       .then(data => {
@@ -95,9 +96,9 @@ function AchievementApp() {
       })
       .catch(err => {
         if (err.message === 'AUTH_ERROR') handleAuthError();
-        else setComments([]);
+        else setCommentsError(err);
       });
-  }, [activeTab, achId]);
+  }, [activeTab, achId, commentsError]);
 
   async function loadMoreUnlocks() {
     if (!creds || !achId || loadingMore) return;
@@ -214,7 +215,7 @@ function AchievementApp() {
     return (
       <div className="min-h-screen bg-page flex flex-col">
         <Topbar crumbs={[{ label: 'Cheevodex', href: '../profile/' }, { label: null }, { label: null }, { label: null }]} />
-        <div className="flex-1 flex items-center justify-center text-ink-2 text-sm">{error}</div>
+        <ErrorState title="This achievement didn't load" error={error} href="../profile/" hrefLabel="Your profile" />
         <Footer label="Cheevodex · Achievement" raHref={achId ? `${SITE_URL}/achievement/${achId}` : undefined} />
       </div>
     );
@@ -235,51 +236,38 @@ function AchievementApp() {
         { label: ach?.title || 'Achievement' },
       ]} />
 
+      <main className="flex-1 flex flex-col min-w-0">
       {/* ── Hero ── */}
       <div className="phead">
         {heroBg && <ArtBg urls={[getMediaUrl(heroBg)]} variant="art-header" />}
-        <div className="relative max-w-4xl mx-auto px-4 md:px-8 pt-8 pb-4 md:pt-5">
+        <div className="gh-in">
 
-          {/* Game info row */}
+          {/* Back (phones), its place in its game's dex, previous / next */}
+          <div className="gh-nav">
+            <BackLink href={gameId ? `../game/?id=${gameId}` : '../profile/'} />
+            {gameId && <span className="dex-no lg art-shadow">No.<b>{gameId}</b>{setPos >= 0 && <> · <b>{setPos + 1}</b>/{setOrder.length}</>}</span>}
+            {setPos >= 0 && (
+              <span className="ml-auto flex items-center gap-1.5">
+                <a href={prevAch ? `?id=${prevAch.id}` : undefined} aria-disabled={!prevAch} aria-label="Previous achievement" title={prevAch ? `Previous: ${prevAch.title}` : 'First in the set'}
+                  className={`fchip !h-[32px] !px-2.5 ${prevAch ? '' : 'opacity-40 pointer-events-none'}`}><ChevronLeft size={15} /><span className="hidden md:inline">Prev</span></a>
+                <a href={nextAch ? `?id=${nextAch.id}` : undefined} aria-disabled={!nextAch} aria-label="Next achievement" title={nextAch ? `Next: ${nextAch.title}` : 'Last in the set'}
+                  className={`fchip !h-[32px] !px-2.5 ${nextAch ? '' : 'opacity-40 pointer-events-none'}`}><span className="hidden md:inline">Next</span><ChevronRight size={15} /></a>
+              </span>
+            )}
+          </div>
+
+          {/* The game it belongs to */}
           {(gameName || consoleName) && (
-            <div className="flex items-center gap-x-2 gap-y-1 flex-wrap mb-3 text-[10px]">
-              {userGame && userGame.imageIcon && (
-                <img src={getMediaUrl(userGame.imageIcon)} alt={gameName}
-                  className="w-5 h-5 rounded-[2px] border border-well object-cover shrink-0 bg-bar" />
-              )}
+            <div className="flex items-center gap-x-2.5 min-w-0 art-shadow">
               {gameName && gameId && (
-                <a href={`../game/?id=${gameId}`}
-                  className="text-accent hover:text-ink transition-colors font-medium truncate max-w-[220px]">
-                  {gameName}
+                <a href={`../game/?id=${gameId}`} className="ah-game">
+                  {userGame && userGame.imageIcon && <img src={getMediaUrl(userGame.imageIcon)} alt="" />}
+                  <span>{gameName}</span>
                 </a>
               )}
-              {consoleName && <>
-                <span className="text-line select-none">·</span>
-                {consoleId
-                  ? <a href={`../console/?id=${consoleId}`}
-                      className="flex items-center gap-1 text-ink-2 hover:text-ink transition-colors">
-                      <Gamepad2 size={10} className="shrink-0" />{consoleName}
-                    </a>
-                  : <span className="flex items-center gap-1 text-ink-2">
-                      <Gamepad2 size={10} className="shrink-0" />{consoleName}
-                    </span>
-                }
-              </>}
-            </div>
-          )}
-
-          {/* Part of its game's dex: Dex No., position in the set, previous / next */}
-          {gameId && (
-            <div className="flex items-center gap-2 mb-3">
-              <span className="dex-no lg art-shadow">Dex No.<b>{gameId}</b>{setPos >= 0 && <> · <b>{setPos + 1}</b> of {setOrder.length}</>}</span>
-              {setPos >= 0 && (
-                <span className="ml-auto flex items-center gap-1.5">
-                  <a href={prevAch ? `?id=${prevAch.id}` : undefined} aria-disabled={!prevAch} title={prevAch ? `Previous: ${prevAch.title}` : 'First in the set'}
-                    className={`fchip !h-[28px] !px-2 ${prevAch ? '' : 'opacity-40 pointer-events-none'}`}><ChevronLeft size={13} />Prev</a>
-                  <a href={nextAch ? `?id=${nextAch.id}` : undefined} aria-disabled={!nextAch} title={nextAch ? `Next: ${nextAch.title}` : 'Last in the set'}
-                    className={`fchip !h-[28px] !px-2 ${nextAch ? '' : 'opacity-40 pointer-events-none'}`}>Next<ChevronRight size={13} /></a>
-                </span>
-              )}
+              {consoleName && (consoleId
+                ? <a href={`../console/?id=${consoleId}`} className="gh-con shrink-0 !text-ink-2 hover:!text-ink"><Gamepad2 size={12} />{consoleName}</a>
+                : <span className="gh-con shrink-0 !text-ink-2"><Gamepad2 size={12} />{consoleName}</span>)}
             </div>
           )}
 
@@ -298,48 +286,23 @@ function AchievementApp() {
 
             <div className="flex-1 min-w-0 flex flex-col justify-center">
               <div className="flex items-start gap-2 flex-wrap mb-1">
-                <h1 className={`text-[17px] font-semibold leading-tight ${userAch?.dateEarned ? 'text-gold' : 'text-ink'}`}>
+                <h1 className={`text-[18px] md:text-[22px] font-semibold leading-tight ${userAch?.dateEarned ? 'text-gold' : 'text-ink'}`}>
                   {ach?.title}
                 </h1>
-                {typeConf && (
-                  <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.07em] px-1.5 py-[2px] rounded-[2px] shrink-0 mt-[3px]"
-                    style={{ color: typeConf.color, background: `color-mix(in srgb, ${typeConf.color} 9.4%, transparent)`, border: `1px solid color-mix(in srgb, ${typeConf.color} 26.7%, transparent)` }}>
-                    <typeConf.Icon size={9} /> {typeConf.label}
+                {typeConf && <span className="gh-tag mt-[3px]" style={{ '--c': typeConf.color }}><typeConf.Icon size={10} />{typeConf.label}</span>}
+              </div>
+              <p className="text-[13px] text-ink leading-snug mb-2">{ach?.description}</p>
+
+              <div className="ah-meta">
+                <span className="text-gold num"><Star size={11} />{ach?.points} pts</span>
+                {ratio > 1 && (
+                  <span className="num" title="RetroPoints ratio: how much rarer than its points" style={{ color: ratio >= 30 ? 'var(--hc)' : ratio >= 20 ? 'var(--gold)' : ratio >= 10 ? 'var(--accent)' : 'var(--ink-2)' }}>
+                    <TrendingUp size={11} />×{ratio.toFixed(1)}
                   </span>
                 )}
-              </div>
-              <p className="text-[11px] text-ink-2 leading-snug mb-2">{ach?.description}</p>
-
-              <div className="flex items-center gap-2 flex-wrap text-[10px]">
-                <span className="flex items-center gap-1 text-gold num">
-                  <Star size={10} className="shrink-0" />{ach?.points} pts
-                </span>
-                {ratio > 1 && <>
-                  <span className="text-line select-none">·</span>
-                  <span className="flex items-center gap-1"
-                    style={{ color: ratio >= 30 ? 'var(--hc)' : ratio >= 20 ? 'var(--gold)' : ratio >= 10 ? 'var(--accent)' : 'var(--ink-2)' }}>
-                    <TrendingUp size={10} className="shrink-0" />×{ratio.toFixed(1)}
-                  </span>
-                </>}
-                {ach?.author && <>
-                  <span className="text-line select-none">·</span>
-                  <span className="flex items-center gap-1 text-ink-2">
-                    <User size={10} className="shrink-0" />{ach.author}
-                  </span>
-                </>}
-                {ach?.dateCreated && <>
-                  <span className="text-line select-none">·</span>
-                  <span className="flex items-center gap-1 text-ink-2">
-                    <Calendar size={10} className="shrink-0" />{formatDate(ach.dateCreated)}
-                  </span>
-                </>}
-                {achId && <>
-                  <span className="text-line select-none">·</span>
-                  <a href={`${SITE_URL}/achievement/${achId}`} target="_blank" rel="noreferrer"
-                    className="flex items-center gap-1 text-ink-3 hover:text-accent transition-colors">
-                    <ExternalLink size={10} className="shrink-0" />RA
-                  </a>
-                </>}
+                {ach?.author && <span><User size={11} />{ach.author}</span>}
+                {ach?.dateCreated && <span><Calendar size={11} />{formatDate(ach.dateCreated)}</span>}
+                {achId && <a href={`${SITE_URL}/achievement/${achId}`} target="_blank" rel="noreferrer" className="hover:text-accent-hi transition-colors" aria-label="View on RetroAchievements">RA<ExternalLink size={11} /></a>}
               </div>
             </div>
           </div>
@@ -393,11 +356,11 @@ function AchievementApp() {
               <img src={badgeSrc} alt={ach?.title}
                 className="w-8 h-8 rounded-[2px] border border-well object-cover shrink-0" />
               <div className="flex-1 min-w-0">
-                <div className="text-[10px] text-ink-3 uppercase tracking-[0.07em] mb-0.5">Unlocked at</div>
+                <div className="text-[11px] text-ink-3 uppercase tracking-[0.07em] mb-0.5">Unlocked at</div>
                 <div className="text-[11px] text-accent font-medium">{formatDate(userAch.dateEarned)}</div>
               </div>
               {userAch.dateEarnedHardcore && (
-                <span className="flex items-center gap-1 text-[10px] font-bold px-1.5 py-[2px] rounded-sm shrink-0"
+                <span className="flex items-center gap-1 text-[11px] font-bold px-1.5 py-[2px] rounded-sm shrink-0"
                   style={{ color: 'var(--gold)', background: 'rgb(var(--c-gold) / 0.12)', border: '1px solid rgb(var(--c-gold) / 0.3)' }}>
                   <Flame size={8} /> Hardcore
                 </span>
@@ -407,7 +370,7 @@ function AchievementApp() {
         </div>
 
         {/* ── Tab bar (assets/tabs.js) ── */}
-        <TabBar className="md:top-[26px] -mx-4 md:-mx-8 px-2 md:px-6 mb-1" active={activeTab} onChange={switchTab} tabs={[
+        <TabBar className="-mx-4 md:-mx-8 px-2 md:px-6 mb-1" active={activeTab} onChange={switchTab} tabs={[
           { id: 'unlocks',   label: 'Recent Unlocks', icon: <Users size={15} />, count: achData?.unlocksCount != null ? achData.unlocksCount.toLocaleString() : null },
           { id: 'comments',  label: 'Comments',  icon: <MessageSquare size={15} /> },
           { id: 'changelog', label: 'Changelog', icon: <History size={15} /> },
@@ -431,13 +394,13 @@ function AchievementApp() {
                     onError={e => { e.currentTarget.style.visibility = 'hidden'; }}
                   />
                   <a href={`../profile/?u=${u.user}`}
-                    className="text-[12px] font-medium text-ink hover:text-accent-hi transition-colors truncate flex-1 min-w-0">
+                    className="text-[13px] font-medium text-ink hover:text-accent-hi transition-colors truncate flex-1 min-w-0 py-1">
                     {u.user}
                   </a>
                   {u.hardcoreMode
                     ? <Flame size={12} className="text-gold shrink-0" aria-label="Hardcore" />
                     : <Feather size={12} className="text-ink-2 shrink-0" aria-label="Softcore" />}
-                  <span className="text-[10px] text-ink-3 shrink-0">{formatTimeAgo(u.dateAwarded, new Date().toISOString())}</span>
+                  <span className="text-[11px] text-ink-3 shrink-0">{formatTimeAgo(u.dateAwarded, new Date().toISOString())}</span>
                 </div>
               ))}
             </div>
@@ -454,7 +417,8 @@ function AchievementApp() {
         {/* ── Comments tab ── */}
         {activeTab === 'comments' && (
           <div>
-            {comments === null ? (
+            {commentsError ? <ErrorState as="h2" title="Comments didn't load" error={commentsError} onRetry={() => setCommentsError(null)} />
+            : comments === null ? (
               <div className="flex flex-col gap-[2px]">
                 {[...Array(5)].map((_, i) => (
                   <div key={i} className="flex gap-3 py-2.5 border-b border-box">
@@ -487,7 +451,7 @@ function AchievementApp() {
                       <div className="flex items-baseline gap-2 mb-1">
                         <a href={`../profile/?u=${c.user}`}
                           className="text-[11px] font-medium text-gold hover:text-gold-hi transition-colors shrink-0">{c.user}</a>
-                        <span className="text-[10px] text-ink-3">{formatTimeAgo(c.submitted)}</span>
+                        <span className="text-[11px] text-ink-3">{formatTimeAgo(c.submitted)}</span>
                       </div>
                       <p className="text-[11px] text-ink leading-snug break-words">{c.commentText}</p>
                     </div>
@@ -512,7 +476,8 @@ function AchievementApp() {
         {/* ── Changelog tab ── */}
         {activeTab === 'changelog' && (
           <div>
-            {comments === null ? (
+            {commentsError ? <ErrorState as="h2" title="Comments didn't load" error={commentsError} onRetry={() => setCommentsError(null)} />
+            : comments === null ? (
               <div className="relative pl-6">
                 <div className="absolute left-[7px] top-2 bottom-2 w-[2px] bg-line rounded-full opacity-40" />
                 {[...Array(5)].map((_, i) => (
@@ -540,7 +505,7 @@ function AchievementApp() {
                         return <><span className="text-gold">{c.commentText.slice(0, spaceIdx)}</span>{c.commentText.slice(spaceIdx)}</>;
                       })()}
                     </p>
-                    <span className="text-[10px] text-accent">{formatTimeAgo(c.submitted)}</span>
+                    <span className="text-[11px] text-accent">{formatTimeAgo(c.submitted)}</span>
                   </div>
                 ))}
               </div>
@@ -561,6 +526,7 @@ function AchievementApp() {
 
       </div>
 
+      </main>
       <Footer label="Cheevodex · Achievement" raHref={achId ? `${SITE_URL}/achievement/${achId}` : undefined} />
     </div>
   );

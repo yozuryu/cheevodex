@@ -1,5 +1,53 @@
 # Changelog
 
+## v26.12.25 — Easier to read, easier to use
+
+### RetroAchievements API
+
+- **A failed request tries once more by itself.** When the connection drops or RetroAchievements is busy, the app waits a moment and asks again before telling you anything
+
+### Structure
+
+- **One error message for the whole app.** It says what didn't load and why (you're offline, RetroAchievements is busy, or it doesn't exist) and has a Try again button. When only one part fails, the rest of the page stays
+- **Docs brought up to date.** Every page's doc, the architecture and rules, the API reference and the project skills describe the app as it is now, with old colours, removed functions and the previous bottom bar gone
+
+### Profile
+
+- **Full game names in your lists.** Long names take two lines instead of being cut off; the dex number and when you last played moved above them
+- **Your latest unlock is laid out line by line,** so nothing is squeezed on a phone
+- **Stats and Activity warn you** when some of your unlocks couldn't be loaded, instead of quietly showing lower numbers. The chart labels no longer run into each other
+
+### Social
+
+- **A real message when friends don't load.** It used to look as if you followed nobody. Compare has a Try again too
+
+### Game Page
+
+- **A shorter, clearer header.** Your percentage, achievements, points and playtime sit on one line over a blue bar that turns gold at 100%, with the progression diamonds below, so the achievements start higher up
+- **Always know which game you're in.** Scroll down and a slim bar with the game's name and your progress stays above the tabs. Tap it to go back up
+- **Tap anywhere on an achievement to open it.** Locked ones are readable now: only the badge is dimmed, not the words. The author and the date it was added are on the achievement's own page
+- **Your filters stay put.** Open an achievement and come back, and the list is still filtered and sorted the way you left it. When nothing matches, one button clears the filters
+- **A Back button on phones,** and subset pages lead with the subset's own name
+- **A game that doesn't exist says so,** instead of showing an empty page
+
+### Console Page
+
+- **Long console names show in full,** on two lines when they need it
+
+### Achievement Page
+
+- **A new header.** Back, its place in the set and previous / next in one row, then the game, the name and a larger description. Comments have a Try again when they don't load
+
+### Backlog
+
+- **Try again when it doesn't load,** and it starts from a clean list
+
+### Polish
+
+- **Easier to read everywhere.** Grey text is lighter, and the smallest text is bigger
+- **Clear keyboard focus.** Every link and button shows a blue outline when you reach it with the Tab key
+- **Bars that stick to the top no longer hide part of the tabs** on a computer
+
 ## v26.12.14 — Professor Oak, one checkpoint at a time
 
 ### Game Page

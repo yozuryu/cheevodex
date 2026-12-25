@@ -584,7 +584,7 @@ css.textContent = `
   .cpl-body { flex: 1; min-height: 0; display: flex; }
   .cpl-list { overflow-y: auto; overscroll-behavior: contain; padding: 6px; flex: 1; min-width: 0; }
   .cpl-group + .cpl-group { margin-top: 6px; }
-  .cpl-label { display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); padding: 8px 10px 4px; }
+  .cpl-label { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); padding: 8px 10px 4px; }
   .cpl-clear { border: 0; background: none; padding: 2px 4px; margin: -2px -4px; color: var(--ink-3); font: 500 11px var(--font); text-transform: none; letter-spacing: 0; cursor: pointer; border-radius: 2px; text-decoration: none; }
   .cpl-clear:hover { color: var(--ink); }
   .s-rec .cpl-clear:hover { color: var(--danger); }
@@ -618,7 +618,7 @@ css.textContent = `
   .cpl-s { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; color: var(--ink-3); line-height: 1.2; }
   .cpl-e { display: flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--ink-2); }
   .cpl-e small { font-weight: 500; color: var(--ink-3); }
-  .cpl-tag { font-size: 10px; font-weight: 600; color: var(--accent); border: 1px solid rgb(var(--c-accent) / .4); border-radius: 2px; padding: 1px 6px; }
+  .cpl-tag { font-size: 11px; font-weight: 600; color: var(--accent); border: 1px solid rgb(var(--c-accent) / .4); border-radius: 2px; padding: 1px 6px; }
   .cpl-all { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 10px; border-radius: 3px; font-size: 12px; color: var(--accent); text-decoration: none; border-top: 1px solid var(--line-soft); }
   .cpl-all:hover { background: var(--box-hi); }
   .cpl-none { display: flex; flex-direction: column; gap: 4px; padding: 22px 12px; text-align: center; font-size: 12px; color: var(--ink-3); }
@@ -652,7 +652,7 @@ css.textContent = `
   .cpl-chip { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 11px; border: 1px solid var(--line-2); border-radius: 14px; background: none; color: var(--ink-2); font: 500 12.5px var(--font); cursor: pointer; }
   .cpl-chip:hover { color: var(--ink); border-color: var(--ink-4); } .cpl-chip em { font-style: normal; font: 400 8px var(--pixel, monospace); color: var(--accent); }
   .cpl-people { display: flex; gap: 10px; flex-wrap: wrap; padding: 2px 6px 6px; }
-  .cpl-pp { width: 52px; display: flex; flex-direction: column; align-items: center; gap: 5px; border: 0; background: none; color: var(--ink-2); font: 500 10.5px var(--font); cursor: pointer; padding: 0; }
+  .cpl-pp { width: 52px; display: flex; flex-direction: column; align-items: center; gap: 5px; border: 0; background: none; color: var(--ink-2); font: 500 11px var(--font); cursor: pointer; padding: 0; }
   .cpl-pp img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: var(--well); box-shadow: 0 0 0 1px var(--line-2); transition: box-shadow .12s; }
   .cpl-pp span { max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cpl-pp:hover { color: var(--ink); }

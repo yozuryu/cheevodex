@@ -28,7 +28,7 @@ export function clearCredentials() {
   localStorage.removeItem('raCredentials');
 }
 
-// ── Session cache (5 min TTL) ─────────────────────────────────────────────────
+// ── Session cache (1 min TTL) ─────────────────────────────────────────────────
 
 export const CACHE_TTL = 1 * 60 * 1000;
 
@@ -262,7 +262,8 @@ function debugLog(entry) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function raFetch(endpoint, username, apiKey, params = {}) {
+// One request, no retry: for callers inside withRetry, which would otherwise multiply the attempts
+async function raFetchOnce(endpoint, username, apiKey, params = {}) {
   const url = new URL(`${RA_BASE}/${endpoint}`);
   url.searchParams.set('z', username);
   url.searchParams.set('y', apiKey);
@@ -297,6 +298,19 @@ async function raFetch(endpoint, username, apiKey, params = {}) {
 
   debugLog({ endpoint, params: safeParams, status: res.status, data, ms: Date.now() - t0, ts: Date.now() });
   return data;
+}
+
+// The default: one quiet second try for what usually passes by itself (a dropped connection, a rate limit,
+// a server error). A sign-in problem or any other 4xx fails at once; so does everything while offline.
+async function raFetch(...args) {
+  try {
+    return await raFetchOnce(...args);
+  } catch (e) {
+    const status = Number(/^HTTP (\d+)$/.exec(e.message)?.[1]);
+    if (e.message === 'AUTH_ERROR' || navigator.onLine === false || (status && status !== 429 && status < 500)) throw e;
+    await sleep(status === 429 ? 3000 : 1000);
+    return raFetchOnce(...args);
+  }
 }
 
 // Paginate a Results-based endpoint, sleeping 1 s between pages.
@@ -557,7 +571,7 @@ export async function getUserRecentAchievements(username, apiKey, { u, m = 60 } 
  * Params: { u, f (from epoch), t (to epoch) }
  */
 export async function getAchievementsEarnedBetween(username, apiKey, { u, f, t } = {}) {
-  const raw = await raFetch('API_GetAchievementsEarnedBetween.php', username, apiKey,
+  const raw = await raFetchOnce('API_GetAchievementsEarnedBetween.php', username, apiKey,
     { u: u || username, f, t });
   return (Array.isArray(raw) ? raw : []).map(mapAchievementUnlock);
 }
@@ -671,7 +685,7 @@ export async function getUserSetRequests(username, apiKey, { u, t = 0 } = {}) {
  * Params: { c (count, max 500, default 100), o (offset) }
  */
 export async function getUsersIFollow(username, apiKey, { c = 100, o = 0 } = {}) {
-  const data = await withRetry(() => raFetch('API_GetUsersIFollow.php', username, apiKey, { c, o }));
+  const data = await withRetry(() => raFetchOnce('API_GetUsersIFollow.php', username, apiKey, { c, o }));
   return {
     count:   data.Count  || 0,
     total:   data.Total  || 0,
@@ -691,7 +705,7 @@ export async function getUsersIFollow(username, apiKey, { c = 100, o = 0 } = {})
  * Params: { c (count, max 500, default 100), o (offset) }
  */
 export async function getUsersFollowingMe(username, apiKey, { c = 100, o = 0 } = {}) {
-  const data = await withRetry(() => raFetch('API_GetUsersFollowingMe.php', username, apiKey, { c, o }));
+  const data = await withRetry(() => raFetchOnce('API_GetUsersFollowingMe.php', username, apiKey, { c, o }));
   return {
     count:   data.Count  || 0,
     total:   data.Total  || 0,
@@ -1227,7 +1241,7 @@ export async function getTicketData(username, apiKey,
 /**
  * Fetches all data needed for the initial profile render in one go.
  * Fires 5 parallel requests, then computes points7Days / points30Days from chunk 0.
- * Cached for 5 minutes under key ra_profile_{username}.
+ * Cached for 1 minute (CACHE_TTL) under key ra_profile_{username}.
  *
  * Returns { profileData, firstChunkAchievements }
  * where profileData is the raw merged object consumed by transformData().
@@ -1247,7 +1261,7 @@ export async function fetchProfile(username, apiKey, targetUser) {
     raFetch('API_GetUserSummary.php',              username, apiKey, { u, g: 20, a: 5 }),
     paginate('API_GetUserCompletionProgress.php',  username, apiKey, { u }),
     raFetch('API_GetUserAwards.php',               username, apiKey, { u }),
-    withRetry(() => raFetch('API_GetAchievementsEarnedBetween.php', username, apiKey,
+    withRetry(() => raFetchOnce('API_GetAchievementsEarnedBetween.php', username, apiKey,
       { u, f: chunk0From, t: nowTs })),
   ]);
 
@@ -1383,7 +1397,7 @@ async function fetchChunk(username, apiKey, chunkIndex) {
   const chunkSize = 182 * 24 * 60 * 60;
   const toTs      = nowTs - chunkIndex * chunkSize;
   const fromTs    = toTs - chunkSize;
-  const raw = await withRetry(() => raFetch('API_GetAchievementsEarnedBetween.php', username, apiKey,
+  const raw = await withRetry(() => raFetchOnce('API_GetAchievementsEarnedBetween.php', username, apiKey,
     { u: username, f: fromTs, t: toTs }));
   return (Array.isArray(raw) ? raw : []).map(mapAchievementUnlock);
 }
@@ -1487,7 +1501,7 @@ export async function fetchBacklog(username, apiKey, onPartial, forceRefresh = f
   let total = 0;
   while (true) {
     const data = await withRetry(() =>
-      raFetch('API_GetUserWantToPlayList.php', username, apiKey, { u: username, c: 500, o: offset }));
+      raFetchOnce('API_GetUserWantToPlayList.php', username, apiKey, { u: username, c: 500, o: offset }));
     const page = data.Results || [];
     total = data.Total || total;
     allResults.push(...page.map(mapGame));
@@ -1585,7 +1599,7 @@ export async function fetchCompletionMap(username, apiKey, forceRefresh = false)
 
 /**
  * Fetches detailed game metadata + per-achievement user progress for a single game.
- * Includes UserTotalPlaytime (seconds). Cached for 5 minutes under ra_game_{username}_{gameId}.
+ * Includes UserTotalPlaytime (seconds). Cached for 1 minute (CACHE_TTL) under ra_game_{username}_{gameId}.
  */
 export async function fetchGameDetails(username, apiKey, gameId) {
   const cacheKey = `ra_game_${username}_${gameId}`;

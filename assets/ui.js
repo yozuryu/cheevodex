@@ -1,5 +1,5 @@
 import React from 'react';
-import { Menu, X, Gamepad2, Bug, Users, User, Search } from 'lucide-react';
+import { Menu, X, Gamepad2, Bug, Users, User, Search, ChevronLeft } from 'lucide-react';
 
 /**
  * Shared UI components — Topbar and Footer.
@@ -22,6 +22,60 @@ import { Menu, X, Gamepad2, Bug, Users, User, Search } from 'lucide-react';
  *   label   — "Cheevodex · <page>", string or element.
  *   raHref  — the matching page on RetroAchievements; defaults to the site.
  */
+
+// ── Error state and Back ─────────────────────────────────────────────────────
+
+// Why a load failed, in words a player can act on. `err` is an Error or its message.
+export function errorText(err) {
+  const m = String(err?.message ?? err ?? '');
+  if (navigator.onLine === false) return "You're offline. Reconnect, then try again.";
+  if (/HTTP 429/.test(m)) return 'RetroAchievements is limiting requests right now. Wait a few seconds, then try again.';
+  if (/HTTP 5\d\d/.test(m)) return 'RetroAchievements is having trouble right now. Try again in a minute.';
+  if (/HTTP 4\d\d/.test(m)) return "RetroAchievements doesn't have this page, or it was removed.";
+  return "RetroAchievements didn't answer. Check your connection, then try again.";
+}
+
+// A page or panel that couldn't load. Props: title, error (Error, message or null), text (instead of the
+// derived cause), onRetry (default: reload; pass null for none), href / hrefLabel (a second way on), as ('h1' | 'h2')
+export function ErrorState({ title, error, text, onRetry, href, hrefLabel, as = 'h1' }) {
+  const e = React.createElement;
+  return e('div', { className: 'errs', role: 'alert' },
+    e('span', { className: 'errs-k', 'aria-hidden': true }, 'No. ???'),
+    e(as, null, title),
+    e('p', null, text ?? errorText(error)),
+    e('div', { className: 'errs-a' },
+      onRetry !== null && e('button', { type: 'button', className: 'fchip on', onClick: onRetry || (() => location.reload()) }, 'Try again'),
+      href && e('a', { href, className: 'fchip' }, hrefLabel)));
+}
+
+// One line over content that did load: some of it is missing. Props: title, error, onRetry
+export function ErrorNotice({ title, error, onRetry }) {
+  const e = React.createElement;
+  return e('div', { className: 'errn', role: 'alert' },
+    e('span', null, e('b', null, title), ' ', errorText(error)),
+    onRetry && e('button', { type: 'button', className: 'fchip', onClick: onRetry }, 'Try again'));
+}
+
+// Phones only: the page you came from inside the app, else `href` (the page above this one).
+// Goes back when the last page was ours, else follows its link
+export function BackLink({ href }) {
+  const onClick = ev => {
+    if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+    const nav = window.navigation;
+    if (!(nav ? nav.canGoBack : history.length > 1) || !document.referrer.startsWith(location.origin + '/')) return;
+    ev.preventDefault();
+    // history.length counts the pages ahead too, so without the Navigation API back() may do nothing. Follow the
+    // link then, but never while a slow page is still on its way: that would drop its place and filters
+    if (!nav) {
+      const stuck = setTimeout(() => location.assign(href), 2000);
+      const moving = () => clearTimeout(stuck);
+      window.addEventListener('beforeunload', moving, { once: true });
+      window.addEventListener('pagehide', moving, { once: true });
+    }
+    history.back();
+  };
+  return React.createElement('a', { href, className: 'backl', onClick }, React.createElement(ChevronLeft, { size: 18 }), 'Back');
+}
 
 // ── Debug panel ──────────────────────────────────────────────────────────────
 

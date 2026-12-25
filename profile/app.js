@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Gamepad2, Activity, BarChart2, Award, Star, ChevronDown, ChevronUp, AlertCircle, Trophy, Crown, Lock, Unlock, AlertTriangle, Flame, Feather, Medal, ShieldOff, CircleDashed, X, Clock, Layers, Users, Loader2, RefreshCw, RotateCcw, ArrowLeftRight, PieChart, TrendingUp, List, LayoutGrid, Search, Check, Plus, Radio, ArrowDown, Hourglass, User, BookMarked, ChevronRight } from 'lucide-react';
+import { Gamepad2, Activity, BarChart2, Award, Star, ChevronDown, ChevronUp, Trophy, Crown, Lock, Unlock, AlertTriangle, Flame, Feather, Medal, ShieldOff, CircleDashed, X, Clock, Layers, Users, Loader2, RefreshCw, RotateCcw, ArrowLeftRight, PieChart, TrendingUp, List, LayoutGrid, Search, Check, Plus, Radio, ArrowDown, Hourglass, User, BookMarked, ChevronRight } from 'lucide-react';
 import { MEDIA_URL, SITE_URL, TILDE_TAG_COLORS } from './utils/constants.js';
 import { getMediaUrl, parseTitle, formatTimeAgo } from './utils/helpers.js';
 import { transformData } from './utils/transform.js';
@@ -9,7 +9,7 @@ import {
   fetchProfile, fetchAllAchievements, clearProgress, fetchBacklog, fetchGameDetails,
   getBacklog,
 } from './utils/ra-api.js';
-import { Topbar, Footer } from '../assets/ui.js';
+import { Topbar, Footer, ErrorState, ErrorNotice } from '../assets/ui.js';
 import { useSheet, ArtBg } from '../assets/sheet.js';
 import { TabBar, useSwipeTabs, scrollToTabs } from '../assets/tabs.js';
 import { useGameView, shortAgo } from '../assets/game-view.js';
@@ -58,7 +58,7 @@ const renderTildeTags = (tags) => {
     const style = TILDE_TAG_COLORS[tag] || TILDE_TAG_COLORS['Prototype'];
     return (
       <span key={tag} style={{
-        fontSize: '7px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em',
+        fontSize: '9.5px', fontWeight: 600, letterSpacing: '0.02em', lineHeight: 1.2,
         padding: '1px 4px', borderRadius: '2px',
         border: `1px solid ${style.border}`, background: style.bg, color: style.color,
         flexShrink: 0,
@@ -105,7 +105,7 @@ const GameTile = ({ game }) => {
       </div>
       <div className="gtile-body">
         <div className="gtile-title">{game.baseTitle || game.title}</div>
-        {game.isSubset && game.subsetName && <div className="text-[10px] text-gold-dim truncate -mt-1">{game.subsetName}</div>}
+        {game.isSubset && game.subsetName && <div className="text-[11px] text-gold-dim truncate -mt-1">{game.subsetName}</div>}
         <div className="gtile-sub"><Gamepad2 size={11} className="shrink-0" /><span className="shrink">{game.console}</span></div>
         <div className="gtile-meta">
           {hasAch
@@ -160,13 +160,14 @@ const GameListRow = ({ game, extra = null }) => {
       {game.background && <div className="grow-art"><img src={game.background} alt="" loading="lazy" onError={e => { e.currentTarget.style.display = 'none'; }} /></div>}
       <img src={game.icon} alt="" loading="lazy" className="grow-icon" />
       <div className="grow-main">
-        <span className="grow-title"><span className="dex-no mr-1.5 align-[1px]">No.<b>{game.id}</b></span>{game.baseTitle || game.title}</span>
+        <span className="grow-over"><span className="dex-no">No.<b>{game.id}</b></span>{ago && <span>{ago} ago</span>}</span>
+        <span className="grow-title">{game.baseTitle || game.title}</span>
         <div className="grow-sub">
           <span className="text-accent keep">{game.console}</span>
           {game.isSubset && game.subsetName && <span className="text-gold-dim shrink">{game.subsetName}</span>}
           {renderTildeTags(game.tags)}
           <ModeIcon game={game} />
-          <span className="shrink">{[game.playtime !== 'Unknown' ? game.playtime : null, ago && `${ago} ago`].filter(Boolean).join(' · ')}</span>
+          {game.playtime !== 'Unknown' && <span className="shrink">{game.playtime}</span>}
         </div>
         {extra}
       </div>
@@ -536,46 +537,46 @@ const RAchievementModal = ({ game, onClose, loadingDetails }) => {
                   {game.baseTitle || game.title}
                 </a>
                 {game.isSubset && (
-                  <span className="text-[10px] font-bold uppercase tracking-[0.07em] px-1.5 py-[1px] rounded-[2px] border border-gold/30 bg-gold/10 text-gold-dim shrink-0">Subset</span>
+                  <span className="text-[11px] font-bold uppercase tracking-[0.07em] px-1.5 py-[1px] rounded-[2px] border border-gold/30 bg-gold/10 text-gold-dim shrink-0">Subset</span>
                 )}
                 {renderTildeTags(game.tags)}
               </div>
               {game.isSubset && game.subsetName && (
-                <span className="text-[10px] text-gold-dim truncate">{game.subsetName}</span>
+                <span className="text-[11px] text-gold-dim truncate">{game.subsetName}</span>
               )}
             </div>
-            <div className="flex items-center gap-2 flex-wrap mb-2 text-[10px]">
+            <div className="flex items-center gap-2 flex-wrap mb-2 text-[11px]">
               <span className="text-accent flex items-center gap-1"><Gamepad2 size={10} />{game.console}</span>
               <span className="text-ink-3">·</span>
               {!game.achievementsUnlocked ? null : game.hardcore ? (
-                <span className="shrink-0 text-[10px] text-gold border border-gold/30 bg-well/60 px-1.5 py-[1px] rounded-sm font-semibold uppercase tracking-wider flex items-center gap-1"><Flame size={10} /> Hardcore</span>
+                <span className="shrink-0 text-[11px] text-gold border border-gold/30 bg-well/60 px-1.5 py-[1px] rounded-sm font-semibold uppercase tracking-wider flex items-center gap-1"><Flame size={10} /> Hardcore</span>
               ) : (
-                <span className="shrink-0 text-[10px] text-ink-2 border border-line-2 bg-well/60 px-1.5 py-[1px] rounded-sm font-semibold uppercase tracking-wider flex items-center gap-1"><Feather size={10} /> Softcore</span>
+                <span className="shrink-0 text-[11px] text-ink-2 border border-line-2 bg-well/60 px-1.5 py-[1px] rounded-sm font-semibold uppercase tracking-wider flex items-center gap-1"><Feather size={10} /> Softcore</span>
               )}
               {game.isMastered && (
-                <span className="shrink-0 text-[10px] text-well bg-gold px-1.5 py-[1px] rounded-sm font-bold uppercase tracking-wider flex items-center gap-1"><Trophy size={10} /> Mastered</span>
+                <span className="shrink-0 text-[11px] text-well bg-gold px-1.5 py-[1px] rounded-sm font-bold uppercase tracking-wider flex items-center gap-1"><Trophy size={10} /> Mastered</span>
               )}
               {game.isBeaten && !game.isMastered && (
-                <span className="shrink-0 text-[10px] text-ink bg-chip px-1.5 py-[1px] rounded-sm font-bold uppercase tracking-wider border border-silver/40 flex items-center gap-1"><Medal size={10} /> Beaten</span>
+                <span className="shrink-0 text-[11px] text-ink bg-chip px-1.5 py-[1px] rounded-sm font-bold uppercase tracking-wider border border-silver/40 flex items-center gap-1"><Medal size={10} /> Beaten</span>
               )}
             </div>
             {/* Progress bars */}
             <div className="flex flex-col gap-1">
               {progPct !== null && (
                 <div className="flex items-center gap-2">
-                  <span className="w-[64px] shrink-0 text-[10px] text-ink-3 uppercase tracking-wider text-right">Progression</span>
+                  <span className="w-[64px] shrink-0 text-[11px] text-ink-3 uppercase tracking-wider text-right">Progression</span>
                   <div className="flex-1 bg-well h-[3px] rounded-sm overflow-hidden">
                     <div className="h-full rounded-sm bg-gold" style={{ width: `${progPct}%` }} />
                   </div>
-                  <span className="text-[10px] text-gold shrink-0">{progUnlocked}/{progAchs.length}</span>
+                  <span className="text-[11px] text-gold shrink-0">{progUnlocked}/{progAchs.length}</span>
                 </div>
               )}
               <div className="flex items-center gap-2">
-                <span className="w-[64px] shrink-0 text-[10px] text-ink-3 uppercase tracking-wider text-right">Overall</span>
+                <span className="w-[64px] shrink-0 text-[11px] text-ink-3 uppercase tracking-wider text-right">Overall</span>
                 <div className="flex-1 bg-well h-[3px] rounded-sm overflow-hidden">
                   <div className={`h-full rounded-sm ${game.isMastered ? 'bg-gold' : 'bg-accent'}`} style={{ width: `${game.rawProgress}%` }} />
                 </div>
-                <span className="text-[10px] text-ink-2 shrink-0">
+                <span className="text-[11px] text-ink-2 shrink-0">
                   <span className="text-ink">{game.achievementsUnlocked}</span>/{game.achievementsTotal}
                 </span>
               </div>
@@ -587,25 +588,25 @@ const RAchievementModal = ({ game, onClose, loadingDetails }) => {
         {/* Game meta row */}
         {(game.genre || game.developer || game.released) && (
           <div className="flex items-center gap-2 px-4 py-1.5 border-b border-well flex-wrap shrink-0">
-            {game.genre    && <span className="text-[10px] text-ink-2 flex items-center gap-1"><Gamepad2 size={9} className="text-ink-3" />{game.genre}</span>}
-            {game.genre    && (game.developer || game.released) && <span className="text-line-2 text-[10px]">·</span>}
-            {game.developer && <span className="text-[10px] text-ink-2 flex items-center gap-1"><BarChart2 size={9} className="text-ink-3" />{game.developer}</span>}
-            {game.developer && game.released && <span className="text-line-2 text-[10px]">·</span>}
-            {game.released  && <span className="text-[10px] text-ink-2">{game.released}</span>}
+            {game.genre    && <span className="text-[11px] text-ink-2 flex items-center gap-1"><Gamepad2 size={9} className="text-ink-3" />{game.genre}</span>}
+            {game.genre    && (game.developer || game.released) && <span className="text-line-2 text-[11px]">·</span>}
+            {game.developer && <span className="text-[11px] text-ink-2 flex items-center gap-1"><BarChart2 size={9} className="text-ink-3" />{game.developer}</span>}
+            {game.developer && game.released && <span className="text-line-2 text-[11px]">·</span>}
+            {game.released  && <span className="text-[11px] text-ink-2">{game.released}</span>}
           </div>
         )}
 
         {/* Filter bar — two rows */}
         <div className="flex flex-col px-4 py-2 border-b border-well gap-1.5 shrink-0">
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] uppercase tracking-wider text-ink-3 w-[44px] shrink-0">Status</span>
+            <span className="text-[11px] uppercase tracking-wider text-ink-3 w-[44px] shrink-0">Status</span>
             {[
               { value: 'all',      label: 'All',      icon: null },
               { value: 'unlocked', label: 'Unlocked', icon: <Unlock size={9} /> },
               { value: 'locked',   label: 'Locked',   icon: <Lock size={9} /> },
             ].map(opt => (
               <button key={opt.value} onClick={() => setLockFilter(opt.value)}
-                className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-[3px] rounded-sm border transition-colors flex items-center gap-1 ${
+                className={`text-[11px] font-semibold uppercase tracking-wider px-2 py-[3px] rounded-sm border transition-colors flex items-center gap-1 ${
                   lockFilter === opt.value
                     ? 'bg-accent text-well border-accent'
                     : 'bg-well text-ink-2 border-line-2 hover:text-ink hover:border-ink-3'
@@ -613,20 +614,20 @@ const RAchievementModal = ({ game, onClose, loadingDetails }) => {
             ))}
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] uppercase tracking-wider text-ink-3 w-[44px] shrink-0">Type</span>
+            <span className="text-[11px] uppercase tracking-wider text-ink-3 w-[44px] shrink-0">Type</span>
             {[
               { value: 'all',         label: 'All',         icon: null },
               { value: 'progression', label: 'Progression', icon: <Trophy size={9} /> },
               { value: 'missable',    label: 'Missable',    icon: <AlertTriangle size={9} /> },
             ].map(opt => (
               <button key={opt.value} onClick={() => setTypeFilter(opt.value)}
-                className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-[3px] rounded-sm border transition-colors flex items-center gap-1 ${
+                className={`text-[11px] font-semibold uppercase tracking-wider px-2 py-[3px] rounded-sm border transition-colors flex items-center gap-1 ${
                   typeFilter === opt.value
                     ? 'bg-gold text-well border-gold'
                     : 'bg-well text-ink-2 border-line-2 hover:text-ink hover:border-ink-3'
                 }`}>{opt.icon}{opt.label}</button>
             ))}
-            <span className="ml-auto text-[10px] text-ink-3">{filteredAchs.length} / {game.achievements?.length ?? 0}</span>
+            <span className="ml-auto text-[11px] text-ink-3">{filteredAchs.length} / {game.achievements?.length ?? 0}</span>
           </div>
         </div>
 
@@ -662,16 +663,16 @@ const RAchievementModal = ({ game, onClose, loadingDetails }) => {
                       className={`text-[12px] font-medium tracking-wide leading-tight transition-colors ${ach.isUnlocked ? 'text-gold hover:text-gold-hi' : 'text-ink-2 hover:text-ink'}`}>
                       {ach.title}
                     </a>
-                    <span className="text-[10px] font-bold text-gold num bg-well border border-line-2 px-1.5 py-[1px] rounded-sm shrink-0">{ach.points} pts</span>
+                    <span className="text-[11px] font-bold text-gold num bg-well border border-line-2 px-1.5 py-[1px] rounded-sm shrink-0">{ach.points} pts</span>
                     {ach.trueRatio > 0 && ach.points > 0 && (
-                      <span className={`text-[10px] shrink-0 ${!ach.isUnlocked ? 'opacity-40' : ''}`} style={{ color: (() => { const r = ach.trueRatio / ach.points; return r >= 30 ? 'var(--hc)' : r >= 20 ? 'var(--gold)' : r >= 10 ? 'var(--accent)' : 'var(--ink-2)'; })() }}>×{(ach.trueRatio / ach.points).toFixed(1)}</span>
+                      <span className={`text-[11px] shrink-0 ${!ach.isUnlocked ? 'opacity-40' : ''}`} style={{ color: (() => { const r = ach.trueRatio / ach.points; return r >= 30 ? 'var(--hc)' : r >= 20 ? 'var(--gold)' : r >= 10 ? 'var(--accent)' : 'var(--ink-2)'; })() }}>×{(ach.trueRatio / ach.points).toFixed(1)}</span>
                     )}
                     {ach.type === 'progression' && <span className="shrink-0 cursor-help inline-flex items-center" onMouseEnter={e => showTip(e, <><div className="pop-name" style={{color:'var(--gold)'}}>Progression</div><div className="pop-sub">Required to complete the game</div></>)} onMouseLeave={hideTip}><Trophy size={11} className="text-gold" /></span>}
                     {ach.type === 'win_condition' && <span className="shrink-0 cursor-help inline-flex items-center" onMouseEnter={e => showTip(e, <><div className="pop-name" style={{color:'var(--hc)'}}>Win Condition</div><div className="pop-sub">Triggers game completion</div></>)} onMouseLeave={hideTip}><Crown size={11} className="text-hc" /></span>}
                     {ach.type === 'missable' && <span className="shrink-0 cursor-help inline-flex items-center" onMouseEnter={e => showTip(e, <><div className="pop-name" style={{color:'var(--warn)'}}>Missable</div><div className="pop-sub">Can be permanently missed</div></>)} onMouseLeave={hideTip}><AlertTriangle size={11} className="text-warn" /></span>}
                   </div>
 
-                  <p className="text-[10px] text-ink-2 leading-snug mb-1.5">{ach.description}</p>
+                  <p className="text-[11px] text-ink-2 leading-snug mb-1.5">{ach.description}</p>
 
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex flex-col gap-0.5 flex-1 min-w-0">
@@ -679,13 +680,13 @@ const RAchievementModal = ({ game, onClose, loadingDetails }) => {
                         {casualPct !== null && <div className="absolute top-0 left-0 h-full bg-ink-3" style={{ width: `${casualPct}%` }} />}
                         {hardcorePct !== null && <div className="absolute top-0 left-0 h-full bg-gold" style={{ width: `${hardcorePct}%` }} />}
                       </div>
-                      <div className="flex justify-between text-[10px] font-medium w-full max-w-[180px]">
+                      <div className="flex justify-between text-[11px] font-medium w-full max-w-[180px]">
                         {hardcorePct !== null && <span className="flex items-center gap-0.5 text-gold"><Flame size={8} />{hardcorePct}%</span>}
                         {casualPct !== null && <span className="flex items-center gap-0.5 text-ink-3"><Feather size={8} />{casualPct}%</span>}
                       </div>
                     </div>
                     {ach.isUnlocked && (
-                      <p className="text-[10px] text-accent shrink-0">Unlocked: {new Date(ach.unlockDate).toLocaleDateString()}</p>
+                      <p className="text-[11px] text-accent shrink-0">Unlocked: {new Date(ach.unlockDate).toLocaleDateString()}</p>
                     )}
                   </div>
                 </div>
@@ -950,13 +951,13 @@ const ActivityTab = ({ achievements, refTime, heatmapData, games = [], loadingMo
               <div className="flex mb-1" style={{ paddingLeft: '28px' }}>
                 {weeks.map((_week, wi) => {
                   const ml = monthLabels.find(m => m.wi === wi);
-                  return <div key={wi} className="text-ink-3" style={{ flex: 1, fontSize: '8px', whiteSpace: 'nowrap', overflow: 'hidden' }}>{ml ? ml.label : ''}</div>;
+                  return <div key={wi} className="text-ink-3" style={{ flex: 1, fontSize: '10px', whiteSpace: 'nowrap', overflow: 'visible' }}>{ml ? ml.label : ''}</div>;
                 })}
               </div>
               <div className="flex gap-0">
                 <div className="flex flex-col gap-[2px] mr-1" style={{ paddingTop: '1px' }}>
                   {['M','','W','','F','','S'].map((l, i) => (
-                    <div key={i} className="text-ink-3" style={{ height: '12px', width: '20px', fontSize: '7px', lineHeight: '12px', textAlign: 'right', flexShrink: 0 }}>{l}</div>
+                    <div key={i} className="text-ink-3" style={{ height: '12px', width: '20px', fontSize: '9px', lineHeight: '12px', textAlign: 'right', flexShrink: 0 }}>{l}</div>
                   ))}
                 </div>
                 <div className="flex flex-1 gap-[2px]">
@@ -973,11 +974,11 @@ const ActivityTab = ({ achievements, refTime, heatmapData, games = [], loadingMo
                 </div>
               </div>
               <div className="flex items-center justify-end gap-1 mt-2" style={{ paddingLeft: '28px' }}>
-                <span className="text-[10px] text-ink-3">Less</span>
+                <span className="text-[11px] text-ink-3">Less</span>
                 {['var(--well)', 'var(--heat-1)', 'var(--heat-2)', 'var(--accent)', 'var(--gold)'].map(c => (
                   <div key={c} style={{ width: '10px', height: '10px', borderRadius: '1px', background: c, flexShrink: 0 }} />
                 ))}
-                <span className="text-[10px] text-ink-3">More</span>
+                <span className="text-[11px] text-ink-3">More</span>
               </div>
             </div>
           </div>
@@ -1197,7 +1198,7 @@ const StatCard = ({ title, hint, children }) => (
     <div className="flex items-center gap-2 px-3 py-2 border-b border-line">
       <span className="sec-mark sm" />
       <span className="card-t">{title}</span>
-      {hint && <span className="text-[10px] text-ink-3 ml-auto text-right shrink-0">{hint}</span>}
+      {hint && <span className="text-[11px] text-ink-3 ml-auto text-right shrink-0">{hint}</span>}
     </div>
     <div className="p-3">{children}</div>
   </div>
@@ -1205,11 +1206,11 @@ const StatCard = ({ title, hint, children }) => (
 
 const BarRow = ({ label, value, sub, pct, color }) => (
   <div className="flex items-center gap-2">
-    <span className="w-[80px] md:w-[130px] shrink-0 text-[10px] text-ink truncate" title={label}>{label}</span>
+    <span className="w-[80px] md:w-[130px] shrink-0 text-[11px] text-ink truncate" title={label}>{label}</span>
     <div className="flex-1 min-w-0 h-[10px] bg-well rounded-[2px] overflow-hidden">
-      <div className="h-full rounded-[2px] transition-all duration-500" style={{ width: `${Math.max(pct, 1.5)}%`, background: color }} />
+      <div className="h-full rounded-[2px]" style={{ width: `${Math.max(pct, 1.5)}%`, background: color }} />
     </div>
-    <span className="w-[64px] md:w-[86px] shrink-0 text-right text-[10px] tabular-nums text-ink-2">
+    <span className="w-[64px] md:w-[86px] shrink-0 text-right text-[11px] tabular-nums text-ink-2">
       {value.toLocaleString()}
       {sub && <span className="text-ink-3 ml-1">{sub}</span>}
     </span>
@@ -1232,7 +1233,7 @@ const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
 const PointAcquisitionChart = ({ data }) => {
   const [hover, setHover] = useState(null);
 
-  if (!data) return <div className="text-[10px] text-ink-3 py-3 text-center">Not enough history yet.</div>;
+  if (!data) return <div className="text-[11px] text-ink-3 py-3 text-center">Not enough history yet.</div>;
 
   const { weeks, max } = data;
   const axisMax  = niceMax(max);
@@ -1254,7 +1255,7 @@ const PointAcquisitionChart = ({ data }) => {
           <div key={f} className="absolute left-0 right-0 flex items-center pointer-events-none"
             style={{ bottom: `${f * 100}%`, height: '1px' }}>
             <span className="w-full" style={{ height: '1px', background: f === 0 ? 'var(--line)' : 'var(--line-soft)' }} />
-            <span className="absolute right-0 -top-[9px] text-[10px] text-ink-3 tabular-nums bg-box pl-1">
+            <span className="absolute right-0 -top-[9px] text-[11px] text-ink-3 tabular-nums bg-box pl-1">
               {f === 0 ? '' : Math.round(axisMax * f).toLocaleString()}
             </span>
           </div>
@@ -1303,7 +1304,7 @@ const PointAcquisitionChart = ({ data }) => {
 
         {/* Selective direct label — the peak week only, never a number on every bar */}
         {weeks[peakIdx].points > 0 && hover === null && (
-          <div className="absolute text-[10px] text-ink-2 tabular-nums pointer-events-none whitespace-nowrap"
+          <div className="absolute text-[11px] text-ink-2 tabular-nums pointer-events-none whitespace-nowrap"
             style={{
               left: `${((peakIdx + 0.5) / weeks.length) * 100}%`,
               bottom: `calc(${(weeks[peakIdx].points / axisMax) * 100}% + 3px)`,
@@ -1317,12 +1318,16 @@ const PointAcquisitionChart = ({ data }) => {
       {/* X axis — 52 weeks is too many to label, so tick the first week of each month */}
       <div className="flex mt-1.5" style={{ gap: '1px' }}>
         {weeks.map((w, i) => {
-          const isMonthStart = i === 0 || weeks[i - 1].start.getMonth() !== w.start.getMonth();
+          // January carries the year instead of its name; a month cut short by either end of the chart has no
+          // room for a label (the next one, or the edge, would run into it)
+          const starts = j => j === 0 || weeks[j - 1].start.getMonth() !== weeks[j].start.getMonth();
+          const room = i < weeks.length - 2 && ![1, 2].some(k => weeks[i + k] && starts(i + k));
+          const jan = w.start.getMonth() === 0;
           return (
-            <div key={w.key} className="relative text-[7px] text-ink-3 leading-none" style={{ flex: '1 1 0' }}>
-              {isMonthStart && (
-                <span className="absolute left-0 top-0 whitespace-nowrap">
-                  {MONTH_ABBR[w.start.getMonth()]}{w.start.getMonth() === 0 ? ` '${String(w.start.getFullYear()).slice(2)}` : ''}
+            <div key={w.key} className="relative h-[10px] text-[10px] text-ink-3 leading-none" style={{ flex: '1 1 0' }}>
+              {starts(i) && room && (
+                <span className={`absolute left-0 top-0 whitespace-nowrap ${jan ? 'text-ink font-medium' : ''}`}>
+                  {jan ? w.start.getFullYear() : MONTH_ABBR[w.start.getMonth()]}
                 </span>
               )}
             </div>
@@ -1333,7 +1338,7 @@ const PointAcquisitionChart = ({ data }) => {
       {/* Hover readout — reserves its own row so the card never reflows */}
       <div className="mt-3 pt-2 border-t border-line flex items-center gap-3 flex-wrap min-h-[16px]">
         {active ? (
-          <span className="text-[10px] text-ink tabular-nums">
+          <span className="text-[11px] text-ink tabular-nums">
             Week of {active.start.getDate()} {MONTH_ABBR[active.start.getMonth()]} {active.start.getFullYear()}
             <span className="text-accent ml-2">{active.points.toLocaleString()} pts</span>
             <span className="text-ink-3 ml-1.5">· {active.count} cheevo{active.count === 1 ? '' : 's'}</span>
@@ -1343,10 +1348,10 @@ const PointAcquisitionChart = ({ data }) => {
           </span>
         ) : (
           <>
-            <span className="flex items-center gap-1.5 text-[10px] text-ink-3">
+            <span className="flex items-center gap-1.5 text-[11px] text-ink-3">
               <span className="w-2 h-2 rounded-[1px] bg-accent" /> Points earned
             </span>
-            <span className="flex items-center gap-1.5 text-[10px] text-ink-3">
+            <span className="flex items-center gap-1.5 text-[11px] text-ink-3">
               <span className="w-3 h-[2px] rounded-full bg-gold" /> 4-week average
             </span>
           </>
@@ -1370,7 +1375,7 @@ const StackedBarRow = ({ label, segments, total, max, mastered, beaten }) => {
   const shown = segments.filter(seg => seg.value > 0);
   return (
     <div className="flex items-center gap-2">
-      <span className="w-[80px] md:w-[130px] shrink-0 text-[10px] text-ink truncate" title={label}>{label}</span>
+      <span className="w-[80px] md:w-[130px] shrink-0 text-[11px] text-ink truncate" title={label}>{label}</span>
       <div className="flex-1 min-w-0 h-[10px] bg-well rounded-[2px] flex overflow-hidden" style={{ gap: '2px' }}>
         {shown.map((seg, i) => (
           <div key={seg.key} style={{
@@ -1381,7 +1386,7 @@ const StackedBarRow = ({ label, segments, total, max, mastered, beaten }) => {
           }} />
         ))}
       </div>
-      <span className="w-[76px] md:w-[104px] shrink-0 flex items-center justify-end gap-1.5 text-[10px] tabular-nums">
+      <span className="w-[76px] md:w-[104px] shrink-0 flex items-center justify-end gap-1.5 text-[11px] tabular-nums">
         {mastered > 0 && (
           <span className="flex items-center gap-0.5" style={{ color: AWARD_SEGMENTS.mastered }}>
             <Trophy size={9} className="shrink-0" />{mastered}
@@ -1645,7 +1650,7 @@ const StatsTab = ({ achievements, achLoading, games, gameAwards, heatmapData }) 
       <StatCard title="Mastery timeline"
         hint={timeline.months.length ? `${timeline.totalMastered} mastered · ${timeline.totalBeaten} beaten` : null}>
         {timeline.months.length === 0 ? (
-          <div className="text-[10px] text-ink-3 py-3 text-center">No game awards yet.</div>
+          <div className="text-[11px] text-ink-3 py-3 text-center">No game awards yet.</div>
         ) : (
           <>
             <div ref={timelineRef} className="overflow-x-auto scrollbar-none" style={{ scrollbarWidth: 'none' }}>
@@ -1672,7 +1677,7 @@ const StatsTab = ({ achievements, achLoading, games, gameAwards, heatmapData }) 
                 </div>
                 <div className="flex gap-[2px] mt-1">
                   {timeline.months.map((m, i) => (
-                    <div key={m.key} className="text-[7px] text-ink-3 whitespace-nowrap leading-none" style={{ flex: '1 1 0', minWidth: '10px', maxWidth: '22px' }}>
+                    <div key={m.key} className="text-[10px] text-ink-3 whitespace-nowrap leading-none" style={{ flex: '1 1 0', minWidth: '10px', maxWidth: '22px' }}>
                       {(m.month === 1 || i === 0) ? `'${String(m.year).slice(2)}` : ''}
                     </div>
                   ))}
@@ -1684,16 +1689,16 @@ const StatsTab = ({ achievements, achLoading, games, gameAwards, heatmapData }) 
                 const hovered = tlHover === null ? null : timeline.months.find(x => x.key === tlHover);
                 if (!hovered) return (
                   <>
-                    <span className="flex items-center gap-1.5 text-[10px] text-ink-3">
+                    <span className="flex items-center gap-1.5 text-[11px] text-ink-3">
                       <span className="w-2 h-2 rounded-[1px] bg-gold" /> Mastered
                     </span>
-                    <span className="flex items-center gap-1.5 text-[10px] text-ink-3">
+                    <span className="flex items-center gap-1.5 text-[11px] text-ink-3">
                       <span className="w-2 h-2 rounded-[1px] bg-silver" /> Beaten
                     </span>
                   </>
                 );
                 return (
-                  <span className="text-[10px] text-ink tabular-nums">
+                  <span className="text-[11px] text-ink tabular-nums">
                     {MONTH_ABBR[hovered.month - 1]} {hovered.year}
                     <span className="text-gold ml-2">{hovered.mastered} mastered</span>
                     <span className="text-silver ml-2">{hovered.beaten} beaten</span>
@@ -1708,7 +1713,7 @@ const StatsTab = ({ achievements, achLoading, games, gameAwards, heatmapData }) 
       {/* ── Console split ── */}
       <StatCard title="Consoles" hint={`${consoles.total} system${consoles.total === 1 ? '' : 's'} played`}>
         {consoles.list.length === 0 ? (
-          <div className="text-[10px] text-ink-3 py-3 text-center">No achievements unlocked yet.</div>
+          <div className="text-[11px] text-ink-3 py-3 text-center">No achievements unlocked yet.</div>
         ) : (
           <>
             <div className="flex flex-col gap-1.5">
@@ -1728,22 +1733,22 @@ const StatsTab = ({ achievements, achLoading, games, gameAwards, heatmapData }) 
               ))}
             </div>
             <div className="flex items-center gap-3 mt-2.5 pt-2 border-t border-line flex-wrap">
-              <span className="flex items-center gap-1.5 text-[10px] text-ink-3">
+              <span className="flex items-center gap-1.5 text-[11px] text-ink-3">
                 <span className="w-2 h-2 rounded-[1px]" style={{ background: AWARD_SEGMENTS.other }} /> In progress
               </span>
               {consoles.anyBeaten && (
-                <span className="flex items-center gap-1.5 text-[10px] text-ink-3">
+                <span className="flex items-center gap-1.5 text-[11px] text-ink-3">
                   <span className="w-2 h-2 rounded-[1px]" style={{ background: AWARD_SEGMENTS.beaten }} />
                   <Medal size={9} style={{ color: AWARD_SEGMENTS.beaten }} /> Beaten
                 </span>
               )}
               {consoles.anyMastered && (
-                <span className="flex items-center gap-1.5 text-[10px] text-ink-3">
+                <span className="flex items-center gap-1.5 text-[11px] text-ink-3">
                   <span className="w-2 h-2 rounded-[1px]" style={{ background: AWARD_SEGMENTS.mastered }} />
                   <Trophy size={9} style={{ color: AWARD_SEGMENTS.mastered }} /> Mastered
                 </span>
               )}
-              <span className="text-[10px] text-ink-3 ml-auto">bar length = games played</span>
+              <span className="text-[11px] text-ink-3 ml-auto">bar length = games played</span>
             </div>
           </>
         )}
@@ -1756,7 +1761,7 @@ const StatsTab = ({ achievements, achLoading, games, gameAwards, heatmapData }) 
             {[...Array(5)].map((_, i) => <div key={i} className="shimmer h-[10px] rounded-[2px]" />)}
           </div>
         ) : rarity.scored === 0 ? (
-          <div className="text-[10px] text-ink-3 py-3 text-center">No scored unlocks in the loaded window.</div>
+          <div className="text-[11px] text-ink-3 py-3 text-center">No scored unlocks in the loaded window.</div>
         ) : (
           <>
             <div className="flex flex-col gap-1.5">
@@ -1766,7 +1771,7 @@ const StatsTab = ({ achievements, achLoading, games, gameAwards, heatmapData }) 
                   pct={(b.count / rarity.max) * 100} color={b.color} />
               ))}
             </div>
-            <p className="text-[10px] text-ink-3 mt-2.5 pt-2 border-t border-line leading-relaxed">
+            <p className="text-[11px] text-ink-3 mt-2.5 pt-2 border-t border-line leading-relaxed">
               Banded by RetroPoints ÷ points — RA's own weighting for how few players hold an achievement.
             </p>
           </>
@@ -1782,6 +1787,8 @@ export default function App() {
   // ── Split data state ─────────────────────────────────────
   const [profileData,   setProfileData]   = useState(null);
   const [backlogData,       setBacklogData]       = useState(null);
+  const [backlogError,      setBacklogError]      = useState(null);
+  const [achievementsError, setAchievementsError] = useState(null);
   const [backlogLoadingMore, setBacklogLoadingMore] = useState(false);
   const [backlogTs,         setBacklogTs]         = useState(null);
   const [backlogRefreshing, setBacklogRefreshing] = useState(false);
@@ -1870,13 +1877,14 @@ export default function App() {
     const creds = getCredentials();
     if (!creds) { handleAuthError(); return; }
     setAchievementsLoadingMore(true);
+    setAchievementsError(null);
     fetchAllAchievements(creds.username, creds.apiKey, {
       onPartial: (partial) => setAchievements(partial),
     })
       .then(all => { setAchievements(all); setAchievementsLoadingMore(false); })
       .catch(err => {
         if (err.message === 'AUTH_ERROR') { handleAuthError(); return; }
-        setAchievements([]);
+        setAchievementsError(err);
         setAchievementsLoadingMore(false);
       });
   };
@@ -1926,7 +1934,7 @@ export default function App() {
     if (isVisitorMode || activeTab !== 'backlog') return;
     const creds = getCredentials();
     if (!creds) { handleAuthError(); return; }
-    if (backlogData !== null) return;
+    if (backlogData !== null || backlogError) return;
 
     (async () => {
       setBacklogLoadingMore(true);
@@ -1947,16 +1955,16 @@ export default function App() {
         })
         .catch(err => {
           if (err.message === 'AUTH_ERROR') handleAuthError();
-          else { setBacklogData({ total: 0, results: [] }); setBacklogLoadingMore(false); }
+          else { setBacklogError(err); setBacklogLoadingMore(false); }
         });
     })();
-  }, [activeTab]);
+  }, [activeTab, backlogError]);
 
   // ── Load achievements when the Activity or Stats tab opens (and the wide Overview, for its unlock rows) ──
   useEffect(() => {
     const wideOverview = activeTab === 'overview' && window.matchMedia('(min-width: 1024px)').matches;
     if (isVisitorMode || (activeTab !== 'activity' && activeTab !== 'stats' && !wideOverview)) return;
-    if (achievements === null && !achievementsLoadingMore) loadAchievements();
+    if (achievements === null && !achievementsLoadingMore && !achievementsError) loadAchievements();
   }, [activeTab]);
 
   const allLoadedAchievements = achievements || [];
@@ -2015,10 +2023,10 @@ export default function App() {
 
   if (loadingProfile) return <ProfileLoadingSkeleton />;
   if (error || !PROFILE_DATA) return (
-    <div className="min-h-screen bg-page flex flex-col items-center justify-center text-ink p-4">
-        <AlertCircle className="text-hc mb-2" size={48} />
-        <h1 className="text-xl font-bold mb-2">Data Load Error</h1>
-        <p className="text-ink-2 mb-4">{error || "Could not transform profile data."}</p>
+    <div className="min-h-screen bg-page flex flex-col">
+      <Topbar crumbs={[{ label: 'Cheevodex', href: '../profile/' }, { label: targetUser || 'Profile' }]} />
+      <ErrorState title={isVisitorMode ? `${targetUser}'s profile didn't load` : "Your profile didn't load"} error={error}
+        href={isVisitorMode ? '../profile/' : '../console/'} hrefLabel={isVisitorMode ? 'Your profile' : 'Browse consoles'} />
     </div>
   );
 
@@ -2091,10 +2099,7 @@ export default function App() {
                       />
                     </a>
                   </div>
-                  <div className="phead-sub art-shadow">
-                    Rank <b className="text-accent num">#{PROFILE_DATA.rank}</b>
-                    {PROFILE_DATA.topPercentage !== '--%' && <> · Top <b className="text-accent num">{PROFILE_DATA.topPercentage}</b></>}
-                  </div>
+                  {PROFILE_DATA.topPercentage !== '--%' && <div className="phead-sub art-shadow">Top <b className="text-accent num">{PROFILE_DATA.topPercentage}</b> of players</div>}
                   <div className="phead-sub art-shadow">Last active <b className="text-ink">{PROFILE_DATA.lastActivity}</b></div>
                 </div>
               </div>
@@ -2126,7 +2131,7 @@ export default function App() {
         );
       })()}
 
-      <main className="max-w-5xl lg:max-w-[80rem] mx-auto px-4 md:px-8 py-6 flex-1 w-full">
+      <main className="max-w-5xl lg:max-w-[80rem] mx-auto px-4 md:px-8 pt-1 pb-6 lg:pt-6 flex-1 w-full">
         {/* Desktop (≥1024px): the identity rail pinned on the left, tabs and content on the right */}
         <div className="lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8 lg:items-start">
         {(() => {
@@ -2156,9 +2161,8 @@ export default function App() {
                       </a>
                     </div>
                     <div className="idr-sub">
-                      Rank <b className="text-accent num">#{PROFILE_DATA.rank}</b>
-                      {PROFILE_DATA.topPercentage !== '--%' && <> · Top <b className="text-accent num">{PROFILE_DATA.topPercentage}</b></>}
-                      <br />Last active <b className="text-ink">{PROFILE_DATA.lastActivity}</b>
+                      {PROFILE_DATA.topPercentage !== '--%' && <>Top <b className="text-accent num">{PROFILE_DATA.topPercentage}</b> of players<br /></>}
+                      Last active <b className="text-ink">{PROFILE_DATA.lastActivity}</b>
                     </div>
                   </div>
                   {PROFILE_DATA.bio && <p className="idr-motto">"{PROFILE_DATA.bio}"</p>}
@@ -2189,7 +2193,7 @@ export default function App() {
         <div className="min-w-0">
         
         <div className="ptabs-anchor" />
-        <TabBar barRef={tabBarRef} className="md:top-[37px] -mx-4 md:-mx-8 lg:mx-0 mb-4 px-2 md:px-6 lg:px-0"
+        <TabBar barRef={tabBarRef} className="-mx-4 md:-mx-8 lg:mx-0 mb-4 px-2 md:px-6 lg:px-0"
           tabs={profileTabs} active={activeTab} onChange={setTab} />
 
         <div ref={tabContentRef} className="flex flex-col gap-3">
@@ -2230,29 +2234,22 @@ export default function App() {
                           <a href={`../achievement/?id=${PROFILE_DATA.mostRecentAchievement.id}`} className="text-[13px] font-medium text-gold hover:text-gold-hi transition-colors truncate leading-tight">
                             {PROFILE_DATA.mostRecentAchievement.title}
                           </a>
-                          <span className="text-[10px] font-bold text-gold num bg-well border border-line-2 px-1.5 py-[1px] rounded-sm shrink-0">{PROFILE_DATA.mostRecentAchievement.points} pts</span>
+                          <span className="text-[11px] font-bold text-gold num bg-well border border-line-2 px-1.5 py-[1px] rounded-sm shrink-0">{PROFILE_DATA.mostRecentAchievement.points} pts</span>
                           {PROFILE_DATA.mostRecentAchievement.trueRatio > 0 && PROFILE_DATA.mostRecentAchievement.points > 0 && (() => {
                             const ratio = PROFILE_DATA.mostRecentAchievement.trueRatio / PROFILE_DATA.mostRecentAchievement.points;
-                            return <span className="text-[10px] shrink-0" style={{ color: ratio >= 30 ? 'var(--hc)' : ratio >= 20 ? 'var(--gold)' : ratio >= 10 ? 'var(--accent)' : 'var(--ink-2)' }}>×{ratio.toFixed(1)}</span>;
+                            return <span className="text-[11px] shrink-0" style={{ color: ratio >= 30 ? 'var(--hc)' : ratio >= 20 ? 'var(--gold)' : ratio >= 10 ? 'var(--accent)' : 'var(--ink-2)' }}>×{ratio.toFixed(1)}</span>;
                           })()}
                         </div>
-                        <p className="text-[10px] text-ink-2 leading-snug mb-1 truncate">{PROFILE_DATA.mostRecentAchievement.description}</p>
-                        <div className="flex items-center gap-1.5 text-[10px] min-w-0">
-                          <a href={`../game/?id=${PROFILE_DATA.mostRecentAchievement.gameId}${compareParam}`} className="flex items-center gap-1 group min-w-0 shrink truncate">
-                            <img src={PROFILE_DATA.mostRecentAchievement.gameIcon} alt="" className="w-3.5 h-3.5 rounded-[1px] border border-well shrink-0" />
-                            <span className="text-accent group-hover:text-ink transition-colors truncate">{PROFILE_DATA.mostRecentAchievement.baseTitle || PROFILE_DATA.mostRecentAchievement.gameTitle}</span>
-                            {PROFILE_DATA.mostRecentAchievement.isSubset && (
-                              <>
-                                <span className="text-[7px] font-bold uppercase tracking-[0.07em] px-1 py-[1px] rounded-[2px] border border-gold/30 bg-gold/10 text-gold-dim shrink-0">Subset</span>
-                                <span className="text-[10px] text-gold-dim truncate">{PROFILE_DATA.mostRecentAchievement.subsetName}</span>
-                              </>
-                            )}
-                            {!PROFILE_DATA.mostRecentAchievement.isSubset && renderTildeTags(PROFILE_DATA.mostRecentAchievement.tags)}
-                          </a>
-                          <span className="text-ink-3 shrink-0">•</span>
-                          <span className="text-ink-2 truncate shrink">{PROFILE_DATA.mostRecentAchievement.consoleName}</span>
-                          <span className="text-ink-3 shrink-0">•</span>
-                          <span className="text-ink-3 shrink-0 whitespace-nowrap">{PROFILE_DATA.mostRecentAchievement.timeAgo}</span>
+                        <p className="text-[12.5px] text-ink-2 leading-snug mb-1.5">{PROFILE_DATA.mostRecentAchievement.description}</p>
+                        <a href={`../game/?id=${PROFILE_DATA.mostRecentAchievement.gameId}${compareParam}`} className="flex items-center gap-1.5 group min-w-0 py-0.5 text-[12px]">
+                          <img src={PROFILE_DATA.mostRecentAchievement.gameIcon} alt="" className="w-4 h-4 rounded-[1px] border border-well shrink-0" />
+                          <span className="text-accent group-hover:text-accent-hi transition-colors truncate">{PROFILE_DATA.mostRecentAchievement.baseTitle || PROFILE_DATA.mostRecentAchievement.gameTitle}</span>
+                          {!PROFILE_DATA.mostRecentAchievement.isSubset && renderTildeTags(PROFILE_DATA.mostRecentAchievement.tags)}
+                        </a>
+                        <div className="flex items-center gap-x-2.5 text-[11px] text-ink-2 min-w-0">
+                          {PROFILE_DATA.mostRecentAchievement.isSubset && <span className="text-gold-dim truncate">{PROFILE_DATA.mostRecentAchievement.subsetName}</span>}
+                          <span className={PROFILE_DATA.mostRecentAchievement.isSubset ? 'shrink-0' : 'truncate'}>{PROFILE_DATA.mostRecentAchievement.consoleName}</span>
+                          <span className="shrink-0 whitespace-nowrap ml-auto">{PROFILE_DATA.mostRecentAchievement.timeAgo}</span>
                         </div>
                       </div>
                     </div>
@@ -2301,27 +2298,33 @@ export default function App() {
                   </button>} />
               </div>
             </div>
-          ) : activeTab === 'stats' ? (
+          ) : achievementsError && achievements === null && activeTab === 'activity' ? (
+            <ErrorState as="h2" title="Your unlocks didn't load" error={achievementsError} onRetry={loadAchievements} />
+          ) : activeTab === 'stats' ? (<>
+            {achievementsError && <ErrorNotice title={achievements ? 'Only some of your unlocks loaded.' : "Your unlocks didn't load, so the numbers built on them are missing."} error={achievementsError} onRetry={loadAchievements} />}
             <StatsTab
               achievements={allLoadedAchievements}
-              achLoading={achievements === null || achievementsLoadingMore}
+              achLoading={(achievements === null && !achievementsError) || achievementsLoadingMore}
               games={ALL_GAMES}
               gameAwards={PROFILE_DATA.gameAwards}
               heatmapData={heatmapData}
             />
-          ) : activeTab === 'activity' ? (
+          </>) : activeTab === 'activity' ? (
             achievements === null && achievementsLoadingMore
               ? <ActivitySkeleton />
-              : <ActivityTab
+              : <>
+                {achievementsError && <ErrorNotice title="Only some of your unlocks loaded." error={achievementsError} onRetry={loadAchievements} />}
+                <ActivityTab
                   achievements={allLoadedAchievements}
                   refTime={rawData?.metadata?.extractionTimestamp}
                   heatmapData={heatmapData}
                   games={ALL_GAMES}
                   loadingMore={achievementsLoadingMore}
-                  allLoaded={achievements !== null && !achievementsLoadingMore}
-                />
+                  allLoaded={achievements !== null && !achievementsLoadingMore && !achievementsError}
+                /></>
           ) : activeTab === 'backlog' ? (
-            backlogData === null ? (
+            backlogError ? <ErrorState as="h2" title="Your backlog didn't load" error={backlogError} onRetry={() => { setBacklogData(null); setBacklogError(null); }} />
+            : backlogData === null ? (
               <div className="flex flex-col gap-2">
                 {[...Array(8)].map((_, i) => (
                   <div key={i} className="flex items-center gap-3 p-3 bg-box border border-line-2 rounded-[3px]">
@@ -2607,9 +2610,9 @@ export default function App() {
       {showScrollTop && (
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="scroll-top-btn fixed right-4 z-[195] w-10 h-10 bg-bar border border-line hover:border-accent hover:text-accent text-ink-2 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 active:scale-90"
+          className="scroll-top-btn fixed right-4 z-[195] w-10 h-10 bg-bar border border-line hover:border-accent hover:text-accent text-ink-2 rounded-full flex items-center justify-center shadow-lg transition-[color,border-color,transform] duration-200 active:scale-90"
           style={{ bottom: '3.5rem' }}
-          title="Scroll to top"
+          title="Scroll to top" aria-label="Scroll to top"
         >
           <ChevronDown size={16} className="rotate-180" />
         </button>
@@ -2637,7 +2640,7 @@ export default function App() {
         }
         .pop-wrap:hover .pop-box { display: block; }
         .pop-name { font-size: 10px; color: var(--ink); font-weight: 600; margin-bottom: 2px; }
-        .pop-sub  { font-size: 10.5px; color: var(--ink-3); margin-bottom: 2px; }
+        .pop-sub  { font-size: 11px; color: var(--ink-3); margin-bottom: 2px; }
         .pop-val  { font-size: 10px; font-weight: 700; }
         
         .mask-fade {
