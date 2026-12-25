@@ -37,3 +37,7 @@ No bottom nav on the login page (no `mobile-nav.js` injected — it's at the roo
 - No "remember me" toggle — credentials are always persisted in localStorage.
 - No registration — users must already have a RA account.
 - No OAuth — RA uses username + API key auth only.
+
+## Preview build
+
+With the switch on (`docs/architecture.md`, Preview build) `login.js` renders `.pv-login`: the app icon on blue, the name, the two labelled fields (`#ra-user`, `#ra-key`, with Show / Hide on the key), then "Where your key is" in three steps. Side by side from md. Same flow and messages.

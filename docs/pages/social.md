@@ -36,3 +36,7 @@ Rows: avatar (green dot when active in the last hour), name in gold, ⇄ for a m
 ## Navigation
 
 The bottom bar's Social and the desktop top bar's Social link here (lit on this page).
+
+## Preview build
+
+Phones: Activity opens on today's unlocks (`PvHead`), the sync line (`PvSync`), the friends as faces, then the days. A day has a rule across the page, each friend a filled bar with their face, each game a line under it. Following and Followers are rows with a Compare button (`.pv-pr`). From md the feed and the people are side by side (`.pv-soc`).

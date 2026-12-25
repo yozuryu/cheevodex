@@ -155,7 +155,9 @@ export const transformData = (data) => {
     ? (data.coreProfile.totalTruePoints / data.coreProfile.totalPoints).toFixed(2)
     : "0.00";
 
-  const beatenGamesCount = data.pageAwards.visibleUserAwards.filter(a => a.awardType === "Game Beaten" || a.awardType === "Mastery/Completion").length;
+  // A mastered game usually holds two awards, beaten and mastered: count games, not awards
+  const beatenGamesCount = new Set(data.pageAwards.visibleUserAwards
+    .filter(a => a.awardType === "Game Beaten" || a.awardType === "Mastery/Completion").map(a => a.awardData ?? a.title)).size;
 
   const startedGames = ALL_GAMES.filter(g => g.achievementsUnlocked > 0 && g.achievementsTotal > 0);
   const startedGamesCount = startedGames.length;
@@ -197,6 +199,7 @@ export const transformData = (data) => {
       rank: data.userSummary?.rank || "N/A",
       totalPoints:         data.coreProfile.totalPoints,
       totalSoftcorePoints: data.coreProfile.totalSoftcorePoints || 0,
+      totalTruePoints:     data.coreProfile.totalTruePoints || 0,
       totalUnlocked: totalUnlocked,
       topPercentage: data.userSummary?.rank && data.userSummary?.totalRanked
         ? `${((data.userSummary.rank / data.userSummary.totalRanked) * 100).toFixed(1)}%`

@@ -247,3 +247,7 @@ Sidebar panels switch from stacked to side-by-side at `md`:
 ### Friend comparison picker
 
 No mobile-specific layout: a 224px dropdown under the Compare chip, aligned to its right edge.
+
+## Preview build
+
+The header is `PvGameHeader`, the Achievements tab opens on `PvBoard` and `?view=list` shows the rows (`PvAch`) with the curve, filters and Compare. The other tabs: `PvInfo` (artwork, times to beat, about, how many got how far, related sets), `PvBoards` (each leaderboard opens to its entries, yours marked), `PvCommunity` (latest masters, high scores, comments), `PvHashes` (each file that works, its MD5, labels and patch link). Professor Oak keeps its data and logic and uses `PvHead`, `PvField` and `PvRow` inside `.pv-poc`. Every tab says so when it is empty.

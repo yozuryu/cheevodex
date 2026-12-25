@@ -47,3 +47,7 @@ Always shown above the tabs: when you unlocked it and in which mode, or "Not yet
 ### Content
 
 Full-width single-column list at all sizes. No layout shift between mobile and desktop.
+
+## Preview build
+
+`PvBadge` shows the badge across the page with when you got it under it, then the name, the points and the RetroPoints for each point, and where it stands in the set (`PvRank`). Latest unlocks, comments and the changelog use the kit's rows.

@@ -52,3 +52,7 @@ If the console list or the saved catalog cannot be read, the page shows `ErrorSt
 ## Game rows
 
 Icon, title with Subset / tilde tags (and the subset's name), dex number, the console (across consoles), achievements and points (or "No achievements"); your count and ring when you've played it. Link to `/game/?id=`.
+
+## Preview build
+
+The catalogue is `.pv-cons`: consoles as square tiles, blue until saved, with the Maker / Generation switch and the load buttons above. Inside a console and in search results the games are `PvRow`s, `PvWait` while they load and `PvNone` when nothing matches.

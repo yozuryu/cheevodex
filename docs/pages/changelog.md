@@ -66,3 +66,7 @@ On phones the changelog is reached from the bottom nav's Menu (its first row); o
 ## Changelog Format (Source File)
 
 See `docs/rules.md` → Changelog section for the format to write in `changelog.md`.
+
+## Preview build
+
+`PvChangelog`: the number of releases, the newest one in full (what users notice first, the `TECHNICAL` sections as closed `<details>`), then every older release as a row (`PvRelease`) that opens in place; `#r-<version>` opens its row. No section colours and no jump list. `PvEntries` puts the bold lead on its own line, except when it ends in a comma: then the sentence runs on.

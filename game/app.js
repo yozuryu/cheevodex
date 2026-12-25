@@ -10,7 +10,7 @@ import { getCredentials, clearCredentials, getGameInfoAndUserProgress, getGameHa
 import { Topbar, Footer, ErrorState, BackLink } from '../assets/ui.js';
 import { TabBar, useSwipeTabs } from '../assets/tabs.js';
 import { ArtBg } from '../assets/sheet.js';
-import { PREVIEW, PvHero, PvField, PvDock, PvSkeleton } from '../assets/preview.js';
+import { PREVIEW, PvHero, PvField, PvDock, PvSkeleton, PvHead, PvRow, PvComments, PvWait, PvNone } from '../assets/preview.js';
 import { POC_GAMES, findPocSubset, buildPocCheckpoints, checkPocTargets } from './utils/poc.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -218,6 +218,8 @@ function pocSummary(cp, tasks) {
 
 function PocTaskRow({ t }) {
   const got = !!t.entry.ach.dateEarned;
+  if (PREVIEW) return <PvRow small href={`../achievement/?id=${t.entry.ach.id}`} img={`${MEDIA_URL}/Badge/${t.entry.ach.badgeName || '00001'}.png`} dim={!got} title={t.name} sub={t.sub}
+    end={got ? <span className="e text-gold">Caught</span> : t.right ? <span className={`e ${t.kind === 'level' ? 'v' : ''}`}>{t.right}</span> : null} />;
   return (
     <a href={`../achievement/?id=${t.entry.ach.id}`} className={`poc-task${got ? ' got' : ''}`}>
       <span className="poc-badge"><img src={`${MEDIA_URL}/Badge/${t.entry.ach.badgeName || '00001'}.png`} alt="" loading="lazy" /></span>
@@ -243,7 +245,11 @@ function PocCheckpointBody({ cp, reference, version }) {
   const order = (a, b) => typeof a.sort === 'number' ? a.sort - b.sort : String(a.sort).localeCompare(String(b.sort));
   return (
     <div className="poc-body">
-      <div className="poc-card">
+      {PREVIEW ? <>
+        <h2 className="pv-h">{cp.leader}{sub && <span>{sub}</span>}</h2>
+        {n > 0 && <PvField got={caught.length} total={n} line2="caught" />}
+        <p className="pv-note">{pocSummary(cp, tasks)}</p>
+      </> : <div className="poc-card">
         <div className="poc-oh">
           <h2 className="poc-oh-n">{cp.leader}</h2>
           {sub && <span className="poc-oh-s">{sub}</span>}
@@ -256,7 +262,7 @@ function PocCheckpointBody({ cp, reference, version }) {
           </div>
         )}
         <p className="poc-sumline">{pocSummary(cp, tasks)}</p>
-      </div>
+      </div>}
       {n > 0 && (
         <div className="poc-seg poc-filt" role="group" aria-label="Show">
           {[['todo', 'To do', left.length], ['caught', 'Caught', caught.length], ['all', 'All', n]].map(([k, label, c]) => (
@@ -345,6 +351,132 @@ function PvBoard({ achs, players, pick, onPick }) {
         meta={[`${sel.points} ${sel.points === 1 ? 'point' : 'points'}`, sel.dateEarned ? `unlocked ${formatDate(sel.dateEarned)}` : share].filter(Boolean).join(', ')} />}
     </div>
   );
+}
+
+const picOf = (user, pic) => pic ? getMediaUrl(pic) : `${MEDIA_URL}/UserPic/${user}.png`;
+const pvNth = n => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+// "14h", "3h 20m", "45m": long times lose their minutes
+const pvTime = sec => sec >= 36000 ? `${Math.round(sec / 3600).toLocaleString()}h` : fmtPlaytime(sec);
+
+// The set as a skyline: one bar per achievement, as tall as the share of players who have it, easiest first, yours in gold
+function PvSky({ achs, players }) {
+  if (achs.length < 3 || players < 2) return null;
+  const by = [...achs].sort((a, b) => b.numAwarded - a.numAwarded || a.id - b.id), max = by[0].numAwarded || 1;
+  const pct = a => { const p = Math.min(100, a.numAwarded / players * 100); return p >= 1 ? `${Math.round(p)}%` : p > 0 ? 'under 1%' : 'none'; };
+  return <>
+    <div className={`pv-sky ${achs.length > 80 ? 'tight' : ''}`} aria-hidden="true">
+      {by.map(a => <i key={a.id} className={a.dateEarned ? 'on e2' : ''} style={{ '--v': `${Math.max(3, a.numAwarded / max * 100)}%` }} />)}
+    </div>
+    <p className="pv-cap">The easiest is held by {pct(by[0])} of players, the rarest by {pct(by[by.length - 1])}. <span>Yours are in gold.</span></p>
+  </>;
+}
+
+// One achievement in full. friend: undefined = not comparing, null = still loading, else { user, got }
+function PvAch({ ach, casual, hardcore, friend }) {
+  const got = !!ach.dateEarned, type = ach.type && TYPE_CONFIG[ach.type];
+  const pct = (n, of) => of > 1 ? Math.min(100, n / of * 100).toFixed(1) : null;
+  const any = pct(ach.numAwarded, casual), hc = pct(ach.numAwardedHardcore, hardcore);
+  const ratio = ach.trueRatio && ach.points ? ach.trueRatio / ach.points : 0;
+  const badge = `${MEDIA_URL}/Badge/${ach.badgeName || '00001'}.png`;
+  return (
+    <a href={`../achievement/?id=${ach.id}`} className={`pv-ac ${got ? '' : 'lk'} ${friend !== undefined ? 'vs' : ''}`}>
+      <span className="pic"><img src={badge} alt="" loading="lazy" /></span>
+      <span className="tx">
+        <b>{ach.title}</b>
+        <span className="d">{ach.description}</span>
+        <span className="m">
+          {got && <span className={ach.dateEarnedHardcore ? 'text-gold' : 'text-ink'}>{formatDate(ach.dateEarned)}{ach.dateEarnedHardcore ? '' : ', softcore'}</span>}
+          {type && <span className={ach.type === 'missable' ? 'text-warn' : ''}>{ach.type === 'win_condition' ? 'Beats the game' : ach.type === 'missable' ? 'Missable' : 'Story'}</span>}
+          {(hc ?? any) !== null && <span title="Players who have it: in hardcore, and in any mode">{[hc !== null && `${hc}% hardcore`, any !== null && `${any}% any`].filter(Boolean).join(', ')}</span>}
+        </span>
+      </span>
+      <span className="pt"><em>{ach.points}</em>{ratio > 1 && <span title="RetroPoints ratio: how much rarer than its points">×{ratio.toFixed(1)}</span>}</span>
+      {friend !== undefined && <span className={`fr ${friend?.got ? '' : 'lk'}`}>{friend ? <img src={badge} alt={`${friend.user}: ${friend.got ? 'unlocked' : 'locked'}`} loading="lazy" /> : <Loader size={14} className="animate-spin" />}</span>}
+      {any > 0 && <u aria-hidden="true"><i style={{ width: `${any}%` }} />{hc > 0 && <i className="hc" style={{ width: `${hc}%` }} />}</u>}
+    </a>
+  );
+}
+
+// The other tabs, from the page's own data
+function PvInfo({ game, parentGame, times, loadingTimes, updated }) {
+  const real = (a, b) => { const src = a && !a.includes('000002') ? a : b; return src ? getMediaUrl(src) : null; };
+  const media = [
+    { src: real(game.imageBoxArt, parentGame?.imageBoxArt), label: 'Box art' },
+    { src: real(game.imageTitle, parentGame?.imageTitle), label: 'Title screen', px: true },
+    { src: real(game.imageIngame, parentGame?.imageIngame), label: 'In the game', px: true },
+  ].filter(m => m.src);
+  const beat = times ? [
+    ['to beat it', times.medianTimeToBeat], ['to beat it in hardcore', times.medianTimeToBeatHardcore, 'text-gold'],
+    ['to finish the set', times.medianTimeToComplete], ['to master it', times.medianTimeToMaster, 'text-gold'],
+  ].filter(t => t[1]) : [];
+  const facts = [['Console', game.consoleName], ['Developer', game.developer], ['Publisher', game.publisher], ['Genre', game.genre], ['Released', fmtReleased(game.released)],
+    ['Players', game.numDistinctPlayersCasual ? game.numDistinctPlayersCasual.toLocaleString() : null], ['Set updated', updated ? formatDate(updated) : null]].filter(f => f[1]);
+  return <>
+    {media.length > 0 && <div className="pv-media">{media.map(m => <a key={m.label} href={m.src} target="_blank" rel="noreferrer"><img src={m.src} alt="" className={m.px ? 'px' : ''} /><span>{m.label}</span></a>)}</div>}
+    {(loadingTimes || beat.length > 0) && <>
+      <h2 className="pv-h">How long it takes<span>half of players are faster</span></h2>
+      {beat.length > 0 ? <div className="pv-nums t">{beat.map(([l, v, c]) => <div key={l}><b className={c}>{pvTime(v)}</b><span>{l}</span></div>)}</div> : <PvWait n={2} />}
+    </>}
+    <h2 className="pv-h">About the game</h2>
+    <dl className="pv-rar pv-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    {(game.guideUrl || game.forumTopicId) && <div className="pv-links">
+      {game.guideUrl && <a href={game.guideUrl} target="_blank" rel="noreferrer" className="pv-moreb">Game guide<ExternalLink size={16} /></a>}
+      {game.forumTopicId && <a href={`${SITE_URL}/viewtopic.php?t=${game.forumTopicId}`} target="_blank" rel="noreferrer" className="pv-moreb">Forum thread<ExternalLink size={16} /></a>}
+    </div>}
+  </>;
+}
+
+function PvBoards({ boards, scorers, mine, me, open, onToggle, entries, loadingId }) {
+  const on = Object.keys(mine).length, top = scorers ?? [];
+  return <>
+    <PvHead n={boards.length} a={boards.length === 1 ? 'leaderboard' : 'leaderboards'} b={on ? `you're on ${on}` : 'none with you on it yet'} />
+    <div className="pv-lbs">
+      <section>{boards.map(lb => {
+        const you = mine[lb.id], isOpen = open === lb.id, list = entries[lb.id];
+        return (
+          <div key={lb.id} className={`pv-lb ${isOpen ? 'open' : ''}`}>
+            <button type="button" onClick={() => onToggle(lb.id)} aria-expanded={isOpen}>
+              <span className="tx"><b>{lb.title}</b>{lb.description && <span>{lb.description}</span>}
+                {(you || lb.topEntry) && <span className="n">{you && <span className="text-accent">You are {pvNth(you.rank)} with {you.formattedScore}{lb.topEntry ? '. ' : ''}</span>}{lb.topEntry && <>Best: {lb.topEntry.formattedScore} by {lb.topEntry.user}</>}</span>}</span>
+              <ChevronDown size={18} />
+            </button>
+            {isOpen && (loadingId === lb.id ? <PvWait small n={3} /> : list && (list.length === 0 ? <p className="pv-note">No entries yet.</p>
+              : list.map(e => <PvRow key={e.ulid || e.user} small className={e.user === me ? 'me' : ''} href={`../profile/?u=${e.user}`} img={picOf(e.user, e.userPic)} title={e.user} sub={`${pvNth(e.rank)}, ${formatDate(e.dateSubmitted)}`} end={<span className="e v">{e.formattedScore}</span>} />)))}
+          </div>
+        );
+      })}</section>
+      {top.length > 0 && <section>
+        <h2 className="pv-h">Most points<span>top {top.length}</span></h2>
+        <div className="pv-pod">{top.slice(0, 3).map((p, i) => <a key={p.ulid || p.user} href={`../profile/?u=${p.user}`}><img src={picOf(p.user, p.userPic)} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} /><em>{i + 1}</em><span><b>{p.user}</b>{p.totalScore.toLocaleString()}</span></a>)}</div>
+        {top.slice(3).map((p, i) => <PvRow key={p.ulid || p.user} small className={p.user === me ? 'me' : ''} href={`../profile/?u=${p.user}`} img={picOf(p.user, p.userPic)} title={p.user} sub={pvNth(i + 4)} n={p.totalScore} />)}
+      </section>}
+    </div>
+  </>;
+}
+
+function PvCommunity({ masters, comments, total, loadingMore, onMore }) {
+  return <>
+    {masters.length > 0 && <>
+      <h2 className="pv-h">Latest to master it</h2>
+      <div className="fstrip">{masters.map(m => <a key={m.ulid || m.user} className="fpal" href={`../profile/?u=${m.user}`} title={`${m.user}, ${formatTimeAgo(m.lastAward)}`}><span className="fpal-av"><img src={picOf(m.user, m.userPic)} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} /></span><span className="fpal-name">{m.user}</span></a>)}</div>
+    </>}
+    <h2 className="pv-h">Comments{total > 0 && <span>{total.toLocaleString()}</span>}</h2>
+    {comments.length === 0 ? <p className="pv-note !pt-0">Nobody has written anything yet.</p>
+      : <PvComments list={comments.map(c => ({ user: c.user, pic: picOf(c.user, c.userPic), when: formatTimeAgo(c.submitted), text: c.commentText }))} />}
+    {comments.length < total && <button type="button" onClick={onMore} disabled={loadingMore} className="pv-moreb">{loadingMore ? 'Loading more' : `Show more, ${(total - comments.length).toLocaleString()} left`}</button>}
+  </>;
+}
+
+function PvHashes({ hashes }) {
+  return <>
+    <PvHead n={hashes.length} a={hashes.length === 1 ? 'file works' : 'files work'} b="yours must match one of these" />
+    <div className="pv-fls">{hashes.map((x, i) => (
+      <div key={i} className="pv-fl">
+        <b>{x.name || 'No name'}</b><code>{x.md5}</code>
+        {(x.labels.length > 0 || x.patchUrl) && <span>{x.labels.map(l => ({ nointro: 'No-Intro', rapatches: 'RA patch', redump: 'Redump', unverified: 'Unverified' })[l.toLowerCase()] ?? l).join(', ')}{x.patchUrl && <a href={x.patchUrl} target="_blank" rel="noreferrer">Get the patch<ExternalLink size={13} /></a>}</span>}
+      </div>
+    ))}</div>
+  </>;
 }
 
 // ── Main app ──────────────────────────────────────────────────────────────────
@@ -598,7 +730,7 @@ function GameApp() {
   // Phone swipe between tabs, in the same order as the TabBar
   const tabContentRef = useRef(null);
   const tabIds = ['achievements', 'details', 'leaderboards', 'community', 'hashes', ...(pocSubset ? ['poc'] : [])];
-  useSwipeTabs(tabContentRef, tabIds, tab, switchTab, !loading && !error && !!game);
+  useSwipeTabs(tabContentRef, tabIds, tab, switchTab);
 
   // The compact header (.gstrip) shows once the tab bar is pinned under it, i.e. the real header has scrolled away
   const tabBarRef = useRef(null);
@@ -683,6 +815,12 @@ function GameApp() {
   const playtime        = game ? fmtPlaytime(game.userTotalPlaytime) : null;
 
   const pvBoard         = PREVIEW && pvView === 'board' && achList.length > 0;
+
+  // Related dex entries: the parent game of a subset, the other Professor Oak subsets
+  const related = !game ? [] : [
+    ...(parsed?.isSubset && parentGame ? [{ id: game.parentGameId, title: parseTitle(parentGame.title).baseTitle, icon: parentGame.imageIcon, kind: 'Base game' }] : []),
+    ...(pocSubset?.siblings ?? []).map(sb => ({ id: sb.id, title: `Professor Oak Challenge (${sb.label})`, icon: null, kind: 'Related subset' })),
+  ].filter(r => r.id);
 
   const crumbs = [
     { label: 'Cheevodex', href: '../profile/' },
@@ -879,9 +1017,52 @@ function GameApp() {
             </div>
           )}
           {tab === 'achievements' && pvBoard && <PvBoard achs={achList} players={game.numDistinctPlayersCasual} pick={pvPick} onPick={setPvPick} />}
-          {tab === 'achievements' && (
-            <div className={pvBoard ? 'w-full px-4 md:px-7' : 'flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-4'}>
-              {!pvBoard && <>
+          {PREVIEW && tab === 'achievements' && (() => {
+            const isStory = a => a.type === 'progression' || a.type === 'win_condition';
+            const row = a => <PvAch key={a.id} ach={a} casual={game.numDistinctPlayersCasual} hardcore={game.numDistinctPlayersHardcore}
+              friend={!selectedFriend ? undefined : loadingFriendData ? null : { user: selectedFriend.user, got: !!friendAchMap.get(a.id)?.dateEarned }} />;
+            const story = filteredSorted.filter(isStory), rest = filteredSorted.filter(a => !isStory(a));
+            const parts = filter === 'all' && typeFilter === 'all' && sort === 'order' && story.length > 0 && rest.length > 0;
+            const part = (title, l) => { const miss = l.filter(a => a.type === 'missable').length; return <React.Fragment key={title}>
+              <h2 className="pv-h">{title}<span>{l.filter(a => a.dateEarned).length} of {l.length}{miss > 0 && <>, <span className="text-warn">{miss} missable</span></>}</span></h2><div className="pv-acs">{l.map(row)}</div>
+            </React.Fragment>; };
+            const theirs = selectedFriend && !loadingFriendData ? [...friendAchMap.values()].filter(a => a.dateEarned).length : 0;
+            const chip = (label, n, on, onClick) => <button key={label} type="button" onClick={onClick} aria-pressed={on} className={`fchip ${on ? 'on' : ''}`}>{label}<span className="n num">{n}</span></button>;
+            return <>
+              {achList.length === 0 && <PvNone title="No achievements yet">Nobody has made a set for this game.</PvNone>}
+              {!pvBoard && achList.length > 0 && <>
+                <PvSky achs={achList} players={game.numDistinctPlayersCasual} />
+                <div className="pv-tools !pt-5"><div className="frow" role="group" aria-label="Show">
+                  {chip('All', achList.length, filter === 'all', () => setFilter('all'))}
+                  {chip('Unlocked', unlockedCount, filter === 'unlocked', () => setFilter('unlocked'))}
+                  {chip('Locked', achList.length - unlockedCount, filter === 'locked', () => setFilter('locked'))}
+                  {[['progression', 'Story', achList.filter(isStory).length], ['missable', 'Missable', achList.filter(a => a.type === 'missable').length]].filter(o => o[2] > 0)
+                    .map(([v, l, n]) => chip(l, n, typeFilter === v, () => setTypeFilter(typeFilter === v ? 'all' : v)))}
+                </div></div>
+                <div className="pv-tools">
+                  <span className="fselect-w !max-w-none flex-1"><select value={sort} onChange={e => setSort(e.target.value)} className="fselect" aria-label="Sort"><option value="order">In the set's order</option><option value="points">Most points first</option><option value="date">Last unlocked first</option></select></span>
+                  <button type="button" className={`fchip ${showFriendPicker ? 'on' : ''}`} aria-expanded={showFriendPicker} onClick={() => { if (!showFriendPicker) loadFollowing(); setShowFriendPicker(!showFriendPicker); }}>
+                    {loadingFollowing ? <Loader size={14} className="animate-spin" /> : <Users size={14} />}{selectedFriend ? 'Change friend' : 'Compare'}
+                  </button>
+                </div>
+                {showFriendPicker && (followingList?.length > 0
+                  ? <div className="fstrip pv-pick" role="group" aria-label="Compare with">{followingList.map(f => <button key={f.user} type="button" className={`fpal ${selectedFriend?.user === f.user ? 'on' : ''}`} onClick={() => selectFriendForCompare(f)}><span className="fpal-av"><img src={picOf(f.user, socialProfileMap.get(f.user)?.userPic || f.userPic)} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} /></span><span className="fpal-name">{f.user}</span></button>)}</div>
+                  : <p className="pv-note !pt-0">{loadingFollowing ? 'Loading the people you follow.' : 'You don’t follow anyone on RetroAchievements yet.'}</p>)}
+                {selectedFriend && <div className="pv-vsf">
+                  <PvRow small img={picOf(selectedFriend.user, socialProfileMap.get(selectedFriend.user)?.userPic || selectedFriend.userPic)} title={selectedFriend.user} sub={loadingFriendData ? 'Loading their progress' : `has ${theirs} of ${achList.length}, you have ${unlockedCount}`} p={achList.length ? theirs / achList.length * 100 : 0}
+                    end={<button type="button" className="x" aria-label="Stop comparing" onClick={() => { setSelectedFriend(null); setFriendGameData(null); const u = new URL(window.location.href); u.searchParams.delete('compare'); history.replaceState(null, '', u.toString()); }}><X size={18} /></button>} />
+                </div>}
+                {filteredSorted.length === 0 ? <PvNone title="No achievement matches"><button type="button" className="fchip on" onClick={() => { setFilter('all'); setTypeFilter('all'); }}>Clear filters</button></PvNone>
+                  : parts ? [part('Story', story), part('Everything else', rest)] : <div className="pv-acs">{filteredSorted.map(row)}</div>}
+              </>}
+              {related.length > 0 && <>
+                <h2 className="pv-h">See also</h2>
+                {related.map(r => <PvRow key={r.id} small href={`?id=${r.id}`} img={r.icon ? getMediaUrl(r.icon) : null} title={r.title} sub={`${r.kind}, No. ${r.id}`} />)}
+              </>}
+            </>;
+          })()}
+          {!PREVIEW && tab === 'achievements' && (
+            <div className="flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-4">
               {/* ── Difficulty curve ── */}
               {difficulty && (
                 <div className="mb-3 bg-box border border-line rounded-[3px] p-2.5">
@@ -1073,16 +1254,9 @@ function GameApp() {
                   ];
                 })()}
               </div>
-              </>}
 
-              {/* See also: related dex entries (the parent game of a subset, the other Professor Oak subsets) */}
-              {(() => {
-                const related = [
-                  ...(parsed?.isSubset && parentGame ? [{ id: game.parentGameId, title: parseTitle(parentGame.title).baseTitle, icon: parentGame.imageIcon, kind: 'Base game' }] : []),
-                  ...(pocSubset?.siblings ?? []).map(sb => ({ id: sb.id, title: `Professor Oak Challenge (${sb.label})`, icon: null, kind: 'Related subset' })),
-                ].filter(r => r.id);
-                if (!related.length) return null;
-                return (
+              {/* See also: related dex entries */}
+              {related.length > 0 && (
                   <div className="mt-6">
                     <div className="flex items-center gap-2 border-b border-line pb-1.5 mb-3">
                       <span className="sec-mark" />
@@ -1100,13 +1274,31 @@ function GameApp() {
                       ))}
                     </div>
                   </div>
-                );
-              })()}
+              )}
             </div>
           )}
 
+          {/* ── The other tabs in the preview build ── */}
+          {PREVIEW && tab === 'details' && <PvInfo game={game} parentGame={parentGame} times={gameProgression} loadingTimes={loadingInfoExtra} updated={gameExtended?.updated} />}
+          {PREVIEW && tab === 'leaderboards' && <>
+            {loadingLeaderboards && <PvWait head />}
+            {tabErrors.leaderboards && <ErrorState as="h2" title="Leaderboards didn't load" error={tabErrors.leaderboards} onRetry={() => retryTab('leaderboards')} />}
+            {leaderboards && (leaderboards.length === 0 ? <PvNone title="No leaderboards">This game has none.</PvNone>
+              : <PvBoards boards={leaderboards} scorers={topScorers} mine={userLbMap} me={creds?.username} open={expandedBoardId} onToggle={toggleBoard} entries={boardEntries} loadingId={loadingBoardId} />)}
+          </>}
+          {PREVIEW && tab === 'community' && <>
+            {loadingCommunity && <PvWait head small n={8} />}
+            {tabErrors.community && <ErrorState as="h2" title="Community didn't load" error={tabErrors.community} onRetry={() => retryTab('community')} />}
+            {!loadingCommunity && communityMasters !== null && <PvCommunity masters={communityMasters} comments={communityComments} total={commentsTotal} loadingMore={loadingMoreComments} onMore={loadMoreComments} />}
+          </>}
+          {PREVIEW && tab === 'hashes' && <>
+            {loadingHashes && <PvWait head />}
+            {tabErrors.hashes && <ErrorState as="h2" title="Hashes didn't load" error={tabErrors.hashes} onRetry={() => retryTab('hashes')} />}
+            {hashes && (hashes.length === 0 ? <PvNone title="No files listed">RetroAchievements has no hashes for this game.</PvNone> : <PvHashes hashes={hashes} />)}
+          </>}
+
           {/* ── Details tab ── */}
-          {tab === 'details' && (
+          {!PREVIEW && tab === 'details' && (
             <div className="flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-4">
 
               {/* Media gallery */}
@@ -1231,7 +1423,7 @@ function GameApp() {
           )}
 
           {/* ── Leaderboards tab ── */}
-          {tab === 'leaderboards' && (
+          {!PREVIEW && tab === 'leaderboards' && (
             <div className="flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-4">
 
               {loadingLeaderboards && (
@@ -1371,7 +1563,7 @@ function GameApp() {
           )}
 
           {/* ── Community tab ── */}
-          {tab === 'community' && (
+          {!PREVIEW && tab === 'community' && (
             <div className="flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-4">
 
               {/* Loading skeleton */}
@@ -1479,7 +1671,7 @@ function GameApp() {
           )}
 
           {/* ── Hashes tab ── */}
-          {tab === 'hashes' && (
+          {!PREVIEW && tab === 'hashes' && (
             <div className="flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-4">
               <div className="flex items-center gap-2 pb-2 mb-3 border-b border-line">
                 <span className="sec-mark" />
@@ -1549,8 +1741,9 @@ function GameApp() {
             };
 
             return (
-              <div className="flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-4">
+              <div className={PREVIEW ? 'pv-poc' : 'flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-4'}>
                 <div id="poc-top" className="poc-top">
+                  {PREVIEW && <PvHead n={caughtN} a={`of ${all.length} caught`} b="Professor Oak Challenge" tone={caughtN === all.length ? 'mas' : ''} />}
                   <div className="poc-bar">
                     {versions.length > 1 && (
                       <div className="poc-seg" role="group" aria-label="Version">

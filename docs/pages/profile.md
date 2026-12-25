@@ -92,6 +92,8 @@ rawData = {
 
 Passed to `transformData()` → `{ profile, games, backlog }`.
 
+`beatenGamesCount` counts games, not awards: a mastered game usually holds both a beaten and a mastery award.
+
 ## Completion Progress — Progression Buckets
 
 `progressFilter` state (`'all' | 'nearly' | 'inprogress' | 'abandoned'`) is the view chip row of `ProgressFilterBar`; `applyProgressView()` buckets the games and `progressViewCounts()` gives each chip its count. All views run after the shared base filter (has unlocks, has an achievement set, matches `progressSearch`).
@@ -272,3 +274,7 @@ An index, not Savepoint's watchlist rows. **Up next** (`.bnext`) comes first whe
 ### Header layout
 
 See **Header** above: identity block and numbers stack on phones (`.phead-in` column), side by side from md.
+
+## Preview build
+
+Home (`?tab=home`, the default) is Now · Activity · Stats · Profile; the Dex is Yours · Recent · Progress · Backlog · All consoles. Both tab groups swipe on phones; on Now the art above the tabs slides with the page. A drag that starts on a row that scrolls sideways scrolls that row. Recent opens on the games played in 30 days, Progress on the games started, Backlog on its size, the games closest to done and then a volume per console; Recent and Progress switch between rows and screenshots (`PvGames`).

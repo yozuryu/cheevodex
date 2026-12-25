@@ -88,7 +88,7 @@
     const by = id => tabs.find(t => t.id === id);
     const places = [
       { id: 'home', label: 'Home', href: BASE + '/profile/', active: own && !inDex, icon: ICON20('<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>') },
-      { id: 'dex', label: 'Dex', href: BASE + '/profile/?tab=dex', active: (own && inDex) || /\/(game|achievement|console)\//.test(path), icon: ICON20('<path d="M4 3h7v7H4zM13 3h7v7h-7zM4 12h7v9H4zM13 12h7v9h-7z"/>') },
+      { id: 'dex', label: 'Dex', href: BASE + '/profile/?tab=dex', active: (own && inDex) || /\/(game|achievement|console)\//.test(path), icon: ICON20('<rect x="4" y="2.5" width="16" height="19" rx="2"/><circle cx="8.6" cy="7" r="1.7"/><path d="M4 11.8h6.2l2.8-2.8h7"/>') },
       { ...by('search'), fab: false }, by('social'), by('menu'),
     ];
     tabs.splice(0, tabs.length, ...places);

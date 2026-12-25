@@ -17,6 +17,7 @@
 - **Your latest unlock is laid out line by line,** so nothing is squeezed on a phone
 - **Stats and Activity warn you** when some of your unlocks couldn't be loaded, instead of quietly showing lower numbers. The chart labels no longer run into each other
 - **The Activity calendar puts each day on the right row.** The rows are labelled Monday to Sunday, but they used to start from whatever day it was today
+- **Your beaten games are counted once.** A game with both a beaten and a mastered award used to count as two
 
 ### Social
 
@@ -46,6 +47,8 @@
 ### Navigation
 
 - **Try the next design early.** Menu has a new **Preview build** switch, off unless you turn it on. It shows a bolder Cheevodex: your game's own screen across the top, progress as a block that fills with colour, a set as a board of all its badges, your dex as a wall of games that colour in as you play, consoles as tiles, and friends' unlocks as boards of badges. Search shows the games you were playing before you type, and your progress on every result; Compare puts your two faces side by side, with one bar per game split between you; Activity is a wall of your whole year, and Stats fills its numbers in like everything else. On a computer the navigation moves to a rail on the left, and Search and the menu slide out of it. Nothing is taken away (the lists, filters and Compare are one tap from each board), and switching it off brings today's app straight back
+- **The preview now covers every page.** Recent, Progress, Backlog, Profile, every tab of a game, Professor Oak, Social, consoles, this changelog and the login screen all have the new design, and so do loading, empty and error screens. Clear lines separate the sections, days and rows, and the Dex has a new icon
+- **Swiping between tabs works on every preview page,** Now included
 
 ### Polish
 

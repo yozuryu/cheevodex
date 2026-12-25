@@ -70,17 +70,19 @@ const sh = (cls, style = '') => `<div class="shimmer ${cls}" style="${style}"></
 const peekHtml = () => `<div class="tab-peek-in"><div class="pk-h2">${sh('pk-line', 'width:42%;height:13px')}</div>${
   Array.from({ length: 6 }, (_, i) => `<div class="pk-row">${sh('pk-icon')}<div class="pk-main">${sh('pk-line', `width:${60 + (i % 3) * 10}%`)}${sh('pk-line', 'width:40%;height:9px')}</div></div>`).join('')}</div>`;
 
-// Carousel swipe between tabs on phones. ref: the stable wrapper around the keyed tab content
-// (it moves with the finger); ready: true once it is rendered (pages show a skeleton first);
+// Carousel swipe between tabs on phones. ref: the wrapper around the tab content, which moves with
+// the finger. It may appear late (pages show a skeleton first) or be another element on another tab:
+// the listeners follow it. When it holds the tab bar too, the whole page slides;
 // Returns [dir, setDir]: dir is 'swipe' right after a swiped change (the page shows the new tab
 // without its entrance animation, it has just slid in), null otherwise.
-export function useSwipeTabs(ref, ids, active, onChange, ready = true) {
+export function useSwipeTabs(ref, ids, active, onChange) {
   const [dir, setDir] = useState(null);
   const state = useRef({ ids, active, onChange });
   state.current = { ids, active, onChange };
+  const [el, setEl] = useState(null);
+  useEffect(() => { if (ref.current !== el) setEl(ref.current); });
 
   useEffect(() => {
-    const el = ref.current;
     if (!el) return;
     el.style.position = 'relative';
     el.style.touchAction = 'pan-y';
@@ -102,7 +104,8 @@ export function useSwipeTabs(ref, ids, active, onChange, ready = true) {
       peek.dataset.id = id;
       peek.innerHTML = peekHtml();
       peek.style.left = side === 'next' ? `calc(100% + ${GAP}px)` : `calc(-100% - ${GAP}px)`;
-      const barBottom = document.querySelector('.ptabs')?.getBoundingClientRect().bottom ?? 0;
+      const bar = document.querySelector('.ptabs');
+      const barBottom = bar && !el.contains(bar) ? bar.getBoundingClientRect().bottom : 0;
       const top = Math.max(0, barBottom - el.getBoundingClientRect().top);
       peek.style.top = `${top}px`;
       peek.style.maxHeight = `${window.innerHeight - Math.max(barBottom, el.getBoundingClientRect().top) - 8}px`;
@@ -169,7 +172,7 @@ export function useSwipeTabs(ref, ids, active, onChange, ready = true) {
       el.removeEventListener('touchcancel', end);
       removePeek();
     };
-  }, [ready]);
+  }, [el]);
 
   return [dir, setDir];
 }

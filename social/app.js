@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Users, Loader2, RefreshCw, RotateCcw, AlertCircle, ArrowLeftRight, ChevronDown, Flame, Feather, Trophy, Crown, AlertTriangle, X, Activity, UserCheck, UserPlus } from 'lucide-react';
+import { Users, Loader2, RefreshCw, RotateCcw, AlertCircle, ArrowLeftRight, ChevronDown, ChevronRight, Flame, Feather, Trophy, Crown, AlertTriangle, X, Activity, UserCheck, UserPlus } from 'lucide-react';
 import { MEDIA_URL, TILDE_TAG_COLORS } from '../profile/utils/constants.js';
 import { getMediaUrl, parseTitle } from '../profile/utils/helpers.js';
 import {
@@ -15,7 +15,7 @@ import { TabBar, useSwipeTabs, scrollToTabs } from '../assets/tabs.js';
 import { useSheet } from '../assets/sheet.js';
 import { DayHead, UnlockRow, FriendsSkeleton } from '../assets/activity-ui.js';
 import { fmtClock } from '../assets/time.js';
-import { PREVIEW } from '../assets/preview.js';
+import { PREVIEW, PvHead, PvRow, PvWait, PvNone } from '../assets/preview.js';
 
 // ── Social: your friends' unlocks and the people you follow / who follow you ──────────────────────
 // Its own page (was the profile's Social tab and the Activity tab's Friends view). One header (title, counts,
@@ -393,7 +393,7 @@ const CompareModal = ({ otherUser, myGames, compareData, loading, error, onRetry
   );
 };
 
-const SocialUserRow = ({ user, isMutual, onCompare, cachedProfile }) => {
+const SocialUserRow = ({ user, isMutual, mutualText, onCompare, cachedProfile }) => {
   const userPic = cachedProfile?.userPic || user.userPic;
   const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
   const rawLastPlayed = cachedProfile?.lastPlayed ?? null;
@@ -401,6 +401,17 @@ const SocialUserRow = ({ user, isMutual, onCompare, cachedProfile }) => {
   const isRecentlyActive = lastPlayed?.lastPlayedTs && (Date.now() - lastPlayed.lastPlayedTs) < 60 * 60 * 1000;
   const isSoftcore = cachedProfile ? cachedProfile.totalPoints === 0 : false;
   const displayPoints = isSoftcore ? (cachedProfile.totalSoftcorePoints ?? user.pointsSoftcore ?? 0) : user.points;
+  if (PREVIEW) {
+    const p = lastPlayed && parseTitle(lastPlayed.gameTitle);
+    return (
+      <PvRow className="pv-pr" img={userPic ? getMediaUrl(userPic) : `${MEDIA_URL}/UserPic/${user.user}.png`}
+        title={<a href={`../profile/?u=${user.user}`}>{user.user}</a>}
+        sub={p ? <><a href={`../game/?id=${lastPlayed.gameId}`} className={isRecentlyActive ? 'text-online' : 'text-accent'}>{(p.isSubset && p.subsetName) || p.baseTitle}</a>, {timeAgo(lastPlayed.lastPlayedTs)}</>
+          : rawLastPlayed?.lastPlayedTs ? `Last played ${timeAgo(rawLastPlayed.lastPlayedTs)}` : null}
+        line={[displayPoints != null && `${displayPoints.toLocaleString()} points${isSoftcore ? ' in softcore' : ''}`, isMutual && mutualText].filter(Boolean).join(', ')}
+        end={<button type="button" onClick={() => onCompare(user.user)} aria-label={`Compare with ${user.user}`}><ArrowLeftRight size={18} />Compare</button>} />
+    );
+  }
   return (
   <div className="srow flex items-center gap-2.5 px-2.5 py-2 bg-box hover:bg-box-hi rounded-[2px] transition-colors">
     <div className="relative shrink-0">
@@ -484,7 +495,7 @@ const SocialUserRow = ({ user, isMutual, onCompare, cachedProfile }) => {
 };
 
 // subTab / hideTabs: on phones the page's tab bar (Activity · Following · Followers) picks the list
-const SocialTab = ({ socialData, socialError, onRetry, onCompare, profileMap = new Map(), subTab: subTabProp, hideTabs = false }) => {
+const SocialTab = ({ socialData, socialError, onRetry, onCompare, profileMap = new Map(), subTab: subTabProp, hideTabs = false, sync }) => {
   const [sortBy, setSortBy] = useState('az');
   const [ownTab, setSubTab] = useState('following');
   const subTab = subTabProp ?? ownTab;
@@ -510,6 +521,7 @@ const SocialTab = ({ socialData, socialError, onRetry, onCompare, profileMap = n
     { id: 'followers', label: 'Followers', count: followerTotal },
   ];
 
+  if (!socialData && PREVIEW) return <PvWait head n={7} />;
   if (!socialData) {
     return (
       <div className="flex flex-col gap-4">
@@ -537,6 +549,19 @@ const SocialTab = ({ socialData, socialError, onRetry, onCompare, profileMap = n
   const active = subTab === 'following'
     ? { users: followingUsers, total: followingTotal, isMutual: u => u.isFollowingMe }
     : { users: followerUsers,  total: followerTotal,  isMutual: u => u.amIFollowing };
+  if (PREVIEW) {
+    const both = active.users.filter(active.isMutual).length;
+    return <>
+      <PvHead n={active.total} a={subTab === 'following' ? 'people you follow' : active.total === 1 ? 'follower' : 'followers'} b={subTab === 'following' ? `${both} follow you back` : `you follow ${both} of them`} />
+      {sync}
+      <div className="pv-tools">
+        {!hideTabs && <div className="pv-sw" role="group" aria-label="Who">{subTabs.map(t => <button key={t.id} type="button" className={subTab === t.id ? 'on' : ''} aria-pressed={subTab === t.id} onClick={() => setSubTab(t.id)}>{t.label}</button>)}</div>}
+        <span className="fselect-w !max-w-none flex-1"><select value={sortBy} onChange={e => setSortBy(e.target.value)} className="fselect" aria-label="Sort"><option value="az">By name</option><option value="points">Most points first</option></select></span>
+      </div>
+      {active.users.length === 0 ? <PvNone title={subTab === 'following' ? 'You don’t follow anyone yet' : 'No followers yet'}>People are followed on RetroAchievements.</PvNone>
+        : sortUsers(active.users).map(u => <SocialUserRow key={u.user} user={u} isMutual={active.isMutual(u)} mutualText={subTab === 'following' ? 'follows you' : 'you follow them'} onCompare={onCompare} cachedProfile={profileMap.get(u.user)} />)}
+    </>;
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -566,7 +591,7 @@ const SocialTab = ({ socialData, socialError, onRetry, onCompare, profileMap = n
 };
 
 // ── The friends' unlocks: who's been active (tap one to narrow), then days → posts ──────────────────
-const FriendsFeed = ({ friendsActivity, status, onRetry, failedFriends, profileMap }) => {
+const FriendsFeed = ({ friendsActivity, status, onRetry, failedFriends, profileMap, sync }) => {
   const [visibleSessionCount, setVisibleSessionCount] = useState(100);
   // Each friend's unlocks in one game, split where more than an hour passes between two: a run
   const runs = useMemo(() => {
@@ -638,22 +663,26 @@ const FriendsFeed = ({ friendsActivity, status, onRetry, failedFriends, profileM
   };
   const runTitle = gameTitle => ({ p: parseTitle(gameTitle) });
   const any = Object.keys(friendsActivity).length > 0;
+  const today = runs.filter(r => toLocalDay(r.latestDate) === toLocalDay(new Date().toISOString()));
+  const todayN = today.reduce((t, r) => t + r.achievements.length, 0), todayWho = new Set(today.map(r => r.username)).size;
 
   return (
-    <div className="flex flex-col gap-4 tl-tabs">
+    <div className={PREVIEW ? 'tl-tabs' : 'flex flex-col gap-4 tl-tabs'}>
+      {PREVIEW && (any || status === 'done') && <PvHead n={todayN} a={todayN === 1 ? 'unlock today' : 'unlocks today'} b={todayWho ? `by ${todayWho} ${todayWho === 1 ? 'friend' : 'friends'}` : party.length ? `${party.length} friends in 30 days` : null} />}
+      {PREVIEW && sync}
       {status === 'error' && (
         <div className="flex items-center justify-between gap-3 bg-box border border-line rounded-[3px] px-3 py-2.5">
           <span className="flex items-center gap-2 text-[12px] text-ink-2"><AlertCircle size={14} className="text-hc" /> Friends activity didn't load.</span>
           <button type="button" onClick={onRetry} className="fchip">Try again</button>
         </div>
       )}
-      {status === 'done' && !any && (
+      {status === 'done' && !any && (PREVIEW ? <PvNone title="You don’t follow anyone yet">Follow people on RetroAchievements and what they unlock shows up here.</PvNone> :
         <div className="flex flex-col items-center justify-center py-12 gap-2 border border-line rounded-[3px] bg-box">
           <Users size={22} className="text-ink-3" />
           <div className="text-[12px] text-ink-3">You're not following anyone yet</div>
         </div>
       )}
-      {(status === 'idle' || status === 'loading') && !any && <FriendsSkeleton />}
+      {(status === 'idle' || status === 'loading') && !any && (PREVIEW ? <PvWait head n={6} /> : <FriendsSkeleton />)}
       {any && (<>
         {party.length > 0 && (
           <div className="fstrip" role="group" aria-label="Show one friend">
@@ -674,28 +703,28 @@ const FriendsFeed = ({ friendsActivity, status, onRetry, failedFriends, profileM
           </div>
         )}
         {failedFriends.length > 0 && (
-          <p className="flex items-start gap-2 text-[11.5px] text-ink-3 -mt-2">
+          <p className={PREVIEW ? 'pv-note flex gap-2' : 'flex items-start gap-2 text-[11.5px] text-ink-3 -mt-2'}>
             <AlertCircle size={13} className="text-gold shrink-0 mt-[2px]" />
             <span>No activity came back for <span className="text-ink-2">{failedFriends.join(', ')}</span>.</span>
           </p>
         )}
-        {friendSel && (
+        {friendSel && (PREVIEW ? <a href={`../profile/?u=${friendSel}`} className="pv-moreb pv-who">{friendSel}’s profile<ChevronRight size={18} /></a> :
           <div className="flex items-center gap-2 -mt-1 anim-fade">
             <span className="text-[12px] text-ink-2 truncate">{friendSel}'s unlocks</span>
             <a href={`../profile/?u=${friendSel}`} className="ml-auto text-[11.5px] text-accent hover:text-ink shrink-0">Profile ›</a>
           </div>
         )}
-        {days.length === 0 ? (
+        {days.length === 0 ? PREVIEW ? <PvNone title="Nothing in the last 30 days" /> : (
           <div className="text-ink-2 text-[11px] py-4 italic text-center">No unlocks from friends in the last 30 days.</div>
         ) : (
-          <div key={friendSel ?? 'all'} className="flex flex-col gap-3">
+          <div key={friendSel ?? 'all'} className={PREVIEW ? '' : 'flex flex-col gap-3'}>
             {days.map(([day, posts]) => {
               const n = posts.reduce((t, p) => t + p.runs.reduce((u, r) => u + r.achievements.length, 0), 0);
               const people = new Set(posts.map(p => p.username)).size;
               return (
                 <section key={day}>
                   <DayHead day={day}>
-                    <b className="num">{n}</b> unlock{n !== 1 ? 's' : ''}{!friendSel && <> · <b className="num">{people}</b> friend{people !== 1 ? 's' : ''}</>}
+                    <b className="num">{n}</b> unlock{n !== 1 ? 's' : ''}{!friendSel && <>{PREVIEW ? ', ' : ' · '}<b className="num">{people}</b> friend{people !== 1 ? 's' : ''}</>}
                   </DayHead>
                   <div className="fposts">
                     {posts.map(post => (
@@ -706,7 +735,7 @@ const FriendsFeed = ({ friendsActivity, status, onRetry, failedFriends, profileM
               );
             })}
             {shownRuns.length > visibleSessionCount && (
-              <button type="button" onClick={() => setVisibleSessionCount(c => c + 100)} className="smore">Show more days</button>
+              <button type="button" onClick={() => setVisibleSessionCount(c => c + 100)} className={PREVIEW ? 'pv-moreb' : 'smore'}>Show more days</button>
             )}
           </div>
         )}
@@ -727,6 +756,15 @@ const SyncBar = ({ busy, progress, ts, children }) => (
       {ts && <span className="truncate mr-1">Synced {timeAgo(ts)}</span>}
       {children}
     </>)}
+  </div>
+);
+
+// Preview build: the same as one row. While loading, a line along its foot shows how far it is; what says what is being loaded
+const PvSync = ({ busy, progress, ts, what, children }) => (
+  <div className="pv-syn">
+    <span>{busy ? <><Loader2 size={14} className="animate-spin" />{progress ? `Loading ${progress.done} of ${progress.total} ${what}` : `Loading ${what}`}</> : ts ? `Synced ${timeAgo(ts)}` : ''}</span>
+    {!busy && children}
+    {busy && <u aria-hidden="true"><i style={{ width: `${progress?.total ? progress.done / progress.total * 100 : 0}%` }} /></u>}
   </div>
 );
 
@@ -767,7 +805,7 @@ function SocialApp() {
     window.history.replaceState({}, '', url);
   };
   // A swiped-in tab has just slid into place: it skips the fade a tapped tab gets
-  const [swiped, setSwiped] = useSwipeTabs(swipeRef, VIEWS, view, setView, !wide);
+  const [swiped, setSwiped] = useSwipeTabs(swipeRef, VIEWS, view, setView);
   const pickTab = v => { setSwiped(null); setView(v); };
 
   // People: following / followers (cached a day), their profiles (cached an hour) for pictures and last played
@@ -898,7 +936,12 @@ function SocialApp() {
 
   if (!creds) return null;
   const feedBusy = status === 'loading' || status === 'updating';
-  const feedSync = (
+  const pvBtn = (label, Icon, onClick) => <button type="button" onClick={onClick} title={label} aria-label={label}><Icon size={16} /></button>;
+  const feedSync = PREVIEW ? (
+    <PvSync busy={feedBusy} progress={fetchProgress} ts={activityTs} what="friends">
+      {status === 'done' && <>{pvBtn('Refresh friends activity', RefreshCw, refreshFriends)}{pvBtn('Reset friends activity', RotateCcw, resetFriends)}</>}
+    </PvSync>
+  ) : (
     <SyncBar busy={feedBusy} progress={fetchProgress} ts={activityTs}>
       {status === 'done' && <>
         <button type="button" onClick={refreshFriends} className="fchip" title="Fetch new unlocks" aria-label="Refresh friends activity"><RefreshCw size={12} /></button>
@@ -906,15 +949,15 @@ function SocialApp() {
       </>}
     </SyncBar>
   );
-  const peopleSync = (
+  const peopleSync = PREVIEW ? <PvSync busy={socialRefreshing || !!profilesProgress} progress={profilesProgress} ts={socialTs} what="profiles">{pvBtn('Refresh people', RefreshCw, refreshSocial)}</PvSync> : (
     <SyncBar busy={socialRefreshing || !!profilesProgress} progress={profilesProgress} ts={socialTs}>
       <button type="button" onClick={refreshSocial} className="fchip" title="Fetch who you follow and who follows you" aria-label="Refresh people"><RefreshCw size={12} /></button>
     </SyncBar>
   );
   const noPeople = socialError && !socialData;   // without the following list there is no feed to fetch either
   const feed = noPeople ? <ErrorState as="h2" title="The people you follow didn't load" error={socialError} onRetry={() => setSocialError(null)} />
-    : <FriendsFeed friendsActivity={friendsActivity} status={status} onRetry={() => setStatus('idle')} failedFriends={failedFriends} profileMap={profileMap} />;
-  const people = (props = {}) => <SocialTab socialData={socialData} socialError={socialError} onRetry={() => setSocialError(null)} onCompare={openCompare} profileMap={profileMap} {...props} />;
+    : <FriendsFeed friendsActivity={friendsActivity} status={status} onRetry={() => setStatus('idle')} failedFriends={failedFriends} profileMap={profileMap} sync={feedSync} />;
+  const people = (props = {}) => <SocialTab socialData={socialData} socialError={socialError} onRetry={() => setSocialError(null)} onCompare={openCompare} profileMap={profileMap} sync={peopleSync} {...props} />;
   const counts = { following: socialData?.following?.total, followers: socialData?.followers?.total };
   const tabs = [
     { id: 'activity', label: 'Activity', icon: <Activity size={15} /> },
@@ -939,7 +982,13 @@ function SocialApp() {
     <div className="min-h-screen bg-page flex flex-col">
       <Topbar crumbs={[{ label: 'Cheevodex', href: '../profile/' }, { label: 'Social' }]} />
       <main className="soc flex-1 max-w-6xl mx-auto w-full px-4 md:px-8 pt-8 pb-16 md:pt-5 md:pb-8">
-        {wide ? (<>
+        {wide && PREVIEW ? <>
+          {header}
+          <div className="pv-full pv-soc">
+            <section>{feed}</section>
+            <aside>{!noPeople && people()}</aside>
+          </div>
+        </> : wide ? (<>
           <div className={PREVIEW ? 'mb-4' : 'mb-5'}>{header}</div>
           <div className="grid grid-cols-[minmax(0,1fr)_400px] gap-8 items-start">
             <section className="min-w-0">
@@ -955,10 +1004,10 @@ function SocialApp() {
           <>
             {header}
             <div className="ptabs-anchor" />
-            <TabBar barRef={tabBarRef} className={`-mx-4 ${PREVIEW ? '' : 'mt-3'} mb-3 px-2`} tabs={tabs} active={view} onChange={pickTab} />
-            <div className="soc-sync">{view === 'activity' ? feedSync : peopleSync}</div>
+            <TabBar barRef={tabBarRef} className={`-mx-4 ${PREVIEW ? '' : 'mt-3 mb-3'} px-2`} tabs={tabs} active={view} onChange={pickTab} />
+            {!PREVIEW && <div className="soc-sync">{view === 'activity' ? feedSync : peopleSync}</div>}
             <div ref={swipeRef}>
-              <div key={view} className={swiped ? '' : 'anim-fade'}>
+              <div key={view} className={`${swiped ? '' : 'anim-fade'} ${PREVIEW ? 'pv-full' : ''}`}>
                 {view === 'activity' ? feed : people({ subTab: view, hideTabs: true })}
               </div>
             </div>

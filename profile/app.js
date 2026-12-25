@@ -13,7 +13,7 @@ import { Topbar, Footer, ErrorState, ErrorNotice } from '../assets/ui.js';
 import { useSheet, ArtBg } from '../assets/sheet.js';
 import { TabBar, useSwipeTabs, scrollToTabs } from '../assets/tabs.js';
 import { useGameView, shortAgo } from '../assets/game-view.js';
-import { PREVIEW, PvHero, PvField, PvDock, PvSkeleton, pctOf } from '../assets/preview.js';
+import { PREVIEW, PvHero, PvField, PvDock, PvSkeleton, PvHead, PvRow, PvWait, PvNone, pctOf } from '../assets/preview.js';
 import { CompletionsPanel } from '../assets/completions.js';
 import { ActivitySummary, useSummaryOpen, computeStreak, yearOf, DayHead, UnlockRow, ActivitySkeleton } from '../assets/activity-ui.js';
 import { dayKey, addDays, fmtClock, fmtDayKey, TZ } from '../assets/time.js';
@@ -179,6 +179,30 @@ const GameListRow = ({ game, extra = null }) => {
   );
 };
 
+// Preview build: a game as a row, or as its screenshot (Recent, Progress, the Dex and the backlog). no: show its number too
+const PvGameRow = ({ game: g, no }) => {
+  const has = g.achievementsTotal > 0, p = has ? pctOf(g.achievementsUnlocked, g.achievementsTotal) : null, ago = shortAgo(raDateMs(g.lastPlayedStr));
+  return (
+    <PvRow href={`../game/?id=${g.id}${compareParam}`} title={g.baseTitle || g.title} img={g.icon} dim={!g.achievementsUnlocked} n={p} unit="%" p={p} tone={g.isMastered ? 'mas' : g.isBeaten ? 'beat' : ''}
+      sub={[g.isSubset && g.subsetName, g.console, ...(g.tags || [])].filter(Boolean).join(', ')}
+      line={<>{g.isMastered ? <span className="text-gold">Mastered, </span> : g.isBeaten && <span className="text-silver">Beaten, </span>}
+        {[has ? `${g.achievementsUnlocked} of ${g.achievementsTotal}` : 'No achievements', g.achievementsUnlocked > 0 && g.hardcore === false && 'softcore', no ? `No. ${g.id}` : ago && `${ago} ago`].filter(Boolean).join(', ')}</>} />
+  );
+};
+const PvShot = ({ game: g }) => {
+  const p = g.achievementsTotal > 0 ? pctOf(g.achievementsUnlocked, g.achievementsTotal) : null, tone = g.isMastered ? 'mas' : g.isBeaten ? 'beat' : '';
+  return (
+    <a href={`../game/?id=${g.id}${compareParam}`} title={g.title}>
+      <img src={g.background || g.icon} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
+      <span className="cap"><b>{g.baseTitle || g.title}</b><span>{p == null ? 'No achievements' : `${g.isMastered ? 'Mastered' : g.isBeaten ? `Beaten, ${p}%` : `${p}%`}`}</span></span>
+      {p > 0 && <u className={tone} style={{ width: `${p}%` }} />}
+    </a>
+  );
+};
+const PvGames = ({ games, view, no }) => view === 'tiles'
+  ? <div className="pv-shots">{games.map(g => <PvShot key={g.id} game={g} />)}</div>
+  : <div className="pv-rows">{games.map(g => <PvGameRow key={g.id} game={g} no={no} />)}</div>;
+
 const GameViewSkeleton = ({ view, count = 4 }) => view === 'tiles' ? (
   <div className="gtiles">
     {[...Array(count)].map((_, i) => (
@@ -294,7 +318,7 @@ const PvDex = ({ games, shown, counts, filter, onFilter, search, setSearch, cons
       </button>
     );
   };
-  const grid = gs => wall ? <div className="pv-wall">{gs.map(tile)}</div> : <div className="dgrid px-4 md:px-8">{gs.map(g => <DexEntry key={g.id} game={g} />)}</div>;
+  const grid = gs => wall ? <div className="pv-wall">{gs.map(tile)}</div> : <PvGames games={gs} no />;
   const narrowed = search || consoleName !== 'all';
   return (
     <div className="pv-full">
@@ -314,7 +338,7 @@ const PvDex = ({ games, shown, counts, filter, onFilter, search, setSearch, cons
         </div>
         <div className="pv-sw" role="group" aria-label="View">
           <button type="button" className={wall ? 'on' : ''} aria-pressed={wall} aria-label="Wall" onClick={() => setWall(true)}><LayoutGrid size={15} /></button>
-          <button type="button" className={wall ? '' : 'on'} aria-pressed={!wall} aria-label="Cards with names" onClick={() => setWall(false)}><List size={15} /></button>
+          <button type="button" className={wall ? '' : 'on'} aria-pressed={!wall} aria-label="List" onClick={() => setWall(false)}><List size={15} /></button>
         </div>
       </div>
       {(tools || narrowed) && (
@@ -339,7 +363,7 @@ const PvDex = ({ games, shown, counts, filter, onFilter, search, setSearch, cons
           </div>
         </div>
       )}
-      {shown.length === 0 ? <div className="text-center py-12 text-ink-2 text-[14px]">No entries match.</div>
+      {shown.length === 0 ? <PvNone title="No game in your Dex matches" />
         : volumes ? volumes.map(v => <section key={v.name}><h2 className="pv-h">{v.name}<span>{v.games.length}</span></h2>{grid(v.games)}</section>)
         : grid(shown)}
       {wall && sel && (
@@ -352,7 +376,7 @@ const PvDex = ({ games, shown, counts, filter, onFilter, search, setSearch, cons
 };
 
 // Home: the game being played, the locked achievement most players have, other games to go back to, the latest unlocks
-const PvHome = ({ profile, games, unlocks, unlocksLoading, unlocksError, onRetry, visitor, tabBar, onOverview }) => {
+const PvHome = ({ profile, games, unlocks, unlocksLoading, unlocksError, onRetry, visitor, tabBar, swipeRef, onOverview }) => {
   const recent = [...games].sort((a, b) => raDateMs(b.lastPlayedStr) - raDateMs(a.lastPlayedStr));
   const g = games.find(x => x.id === profile.mostRecentGame?.id) || recent[0];
   const next = !visitor && g ? g.achievements.filter(a => !a.isUnlocked).sort((a, b) => b.numAwardedCasual - a.numAwardedCasual)[0] : null;
@@ -361,7 +385,7 @@ const PvHome = ({ profile, games, unlocks, unlocksLoading, unlocksError, onRetry
   const softOnly = profile.totalPoints === 0;
   const points = softOnly ? profile.totalSoftcorePoints : profile.totalPoints;
   return (
-    <main className="pv-split home flex-1 min-w-0">
+    <main ref={swipeRef} className="pv-split home flex-1 min-w-0">
       <div className="pv-left tall">
         <PvHero title={g ? (g.baseTitle || g.title) : profile.username} art={g ? [g.background, g.icon] : [profile.avatar]}
           top={<>
@@ -405,6 +429,119 @@ const PvHome = ({ profile, games, unlocks, unlocksLoading, unlocksError, onRetry
             : unlocksLoading ? <div className="pv-board">{Array.from({ length: 18 }, (_, i) => <div key={i} className="shimmer pv-sk-cell" />)}</div>
             : !unlocksError && <p className="px-4 md:px-7 text-[14px] text-ink-2">Nothing unlocked in the last year.</p>}
         </>}
+      </div>
+    </main>
+  );
+};
+
+// Profile: the player's picture, how far up the ranking they are, then points, last game, latest unlock, awards and the rest
+const PvProfile = ({ profile, games, unlocks, awards, dex, onPickDex, tabBar, swipeRef }) => {
+  const [list, setList] = useState(false);
+  const [all, setAll] = useState(false);
+  const stat = label => [...profile.statsLeft, ...profile.statsRight].find(st => st.label === label)?.value;
+  const softOnly = profile.totalPoints === 0;
+  const points = (softOnly ? profile.totalSoftcorePoints : profile.totalPoints).toLocaleString();
+  const g = profile.mostRecentGame && games.find(x => x.id === profile.mostRecentGame.id);
+  const p = g && g.achievementsTotal > 0 ? pctOf(g.achievementsUnlocked, g.achievementsTotal) : null;
+  const now = profile.status === 'Online' || profile.status === 'Playing' || (g && Date.now() - raDateMs(g.lastPlayedStr) < 60 * 60 * 1000);
+  const below = profile.topPercentage === '--%' ? null : Math.min(99, Math.floor(100 - parseFloat(profile.topPercentage)));
+  const rank = <><b>{below}<i>%</i></b><p>of players rank lower<span>{stat('Site rank')}</span></p></>;
+  const a = profile.mostRecentAchievement;
+  const ratio = a && a.trueRatio > 0 && a.points > 0 ? a.trueRatio / a.points : 0;
+  const latest = [...unlocks].sort((x, y) => raDateMs(y.date) - raDateMs(x.date)).filter(x => x.achievementId !== a?.id).slice(0, 5);
+  // The newest award, then the mastered games, all four times the size; then the beaten ones, newest first
+  const [newest, ...older] = [...awards].sort((x, y) => raDateMs(y.at) - raDateMs(x.at));
+  const done = newest ? [newest, ...older.sort((x, y) => (y.tier === 'gold') - (x.tier === 'gold'))] : [];
+  const shown = all ? done : done.slice(0, 18);
+  const won = x => `${x.tier === 'gold' ? 'Mastered' : 'Beaten'} ${new Date(raDateMs(x.at)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  return (
+    <main className="pv-split prof flex-1 min-w-0">
+      <div className="ptabs-anchor" />
+      {tabBar}
+      <div ref={swipeRef} className="pv-prof">
+        <div className="pv-left">
+          <PvHero art={[profile.avatar]} title={profile.username}
+            top={<>
+              <span className={`text-[14px] font-semibold ${now ? 'text-ok' : 'text-ink'}`}>{now ? 'Online now' : `Last active ${profile.lastActivity}`}</span>
+              <a className="end" href={`${SITE_URL}/user/${profile.username}`} target="_blank" rel="noreferrer">RetroAchievements<ChevronRight size={16} /></a>
+            </>}
+            sub={<>{profile.bio && <span className="basis-full">{profile.bio}</span>}<span>Member since {profile.memberSince}</span></>} />
+          {below == null ? <div className="pv-stat">No site rank yet</div> : (
+            <div className={`pv-field ${below < 38 ? 'low' : ''}`} style={{ '--p': `${below}%` }}><div>{rank}</div><div className="lit" aria-hidden="true">{rank}</div></div>
+          )}
+        </div>
+        <div className="pv-fill min-w-0 pb-8">
+          <div className="pv-dexh">
+            <b className={`${points.length > 4 ? 'long' : ''} ${softOnly ? '!text-ink-2' : '!text-gold'}`}>{points}</b>
+            <p>{softOnly ? 'softcore points' : 'points'}<br />{profile.totalUnlocked.toLocaleString()} achievements</p>
+          </div>
+          <div className="pv-tri" role="group" aria-label="Dex">
+            {[['all', 'played', dex.played], ['beaten', 'beaten', dex.beaten], ['mastered', 'mastered', dex.mastered]].map(([key, label, n]) => (
+              <button key={key} type="button" className={key} onClick={() => onPickDex(key)} title={`Open the Dex: ${label}`}><b>{n.toLocaleString()}</b><span>{label}</span></button>
+            ))}
+          </div>
+
+          <h2 className="pv-h">Last played{g && <span>{g.lastPlayed}</span>}</h2>
+          {!g ? <p className="pv-note">No games played yet.</p> : <>
+            <a href={`../game/?id=${g.id}${compareParam}`} className="pv-mv">
+              <img src={g.background || g.icon} alt="" />
+              <span className="min-w-0"><b>{g.baseTitle || g.title}</b><span>{[g.isSubset && g.subsetName, g.console].filter(Boolean).join(', ')}</span>
+                {p != null && <span>{g.achievementsUnlocked} of {g.achievementsTotal}</span>}</span>
+              {p != null && <em className={p >= 100 ? 'text-gold' : ''}>{p}<i>%</i></em>}
+              {p != null && <u aria-hidden="true"><i style={{ width: `${p}%` }} className={p >= 100 ? 'mas' : ''} /></u>}
+            </a>
+            {profile.richPresenceMsg && <p className="pv-note" title="Rich presence: what the game reports you're doing">{profile.richPresenceMsg}</p>}
+          </>}
+
+          <h2 className="pv-h">Latest unlock{a && <span>{a.timeAgo}</span>}</h2>
+          {!a ? <p className="pv-note">Nothing unlocked in the last year.</p> : (
+            <div className="pv-lu">
+              <a href={`../achievement/?id=${a.id}`} aria-label={a.title} tabIndex={-1}><img src={`${MEDIA_URL}/Badge/${a.badgeName}.png`} alt="" /></a>
+              <div className="min-w-0">
+                <a href={`../achievement/?id=${a.id}`} className="t">{a.title}</a>
+                <p>{a.description}</p>
+                <p className="m">{a.points} {a.points === 1 ? 'point' : 'points'}{ratio > 0 && <span title="RetroPoints for each point: the higher, the rarer">, worth ×{ratio.toFixed(1)}</span>}</p>
+                <a href={`../game/?id=${a.gameId}${compareParam}`} className="g">{[a.baseTitle || a.gameTitle, a.isSubset && a.subsetName].filter(Boolean).join(', ')}</a>
+              </div>
+            </div>
+          )}
+          {latest.length > 0 && (
+            <div className="pv-lus">{latest.map(x => (
+              <a key={`${x.achievementId}-${x.date}`} href={`../achievement/?id=${x.achievementId}`}>
+                <img src={`${MEDIA_URL}/Badge/${x.badgeName}.png`} alt="" loading="lazy" />
+                <span><b>{x.title}</b><span>{parseTitle(x.gameTitle).baseTitle || x.gameTitle}, {formatTimeAgo(x.date)}</span></span>
+                <span>{x.points} pts</span>
+              </a>
+            ))}</div>
+          )}
+
+          <h2 className="pv-h items-center">Game awards{done.length > 0 && (
+            <span className="pv-sw" role="group" aria-label="View">
+              <button type="button" className={list ? '' : 'on'} aria-pressed={!list} aria-label="Tiles" onClick={() => setList(false)}><LayoutGrid size={16} /></button>
+              <button type="button" className={list ? 'on' : ''} aria-pressed={list} aria-label="List" onClick={() => setList(true)}><List size={16} /></button>
+            </span>)}</h2>
+          {done.length === 0 ? <p className="pv-note">No game beaten or mastered yet.</p>
+            : list ? shown.map(x => (
+              <a key={x.key} href={x.href} className="pv-mv"><img src={x.cover} alt="" loading="lazy" /><span className="min-w-0"><b>{x.name}</b><span>{x.sub}</span><span className={x.tier === 'gold' ? '!text-gold' : '!text-silver'}>{won(x)}</span></span></a>
+            )) : <div className="pv-wall">{shown.map((x, i) => {
+              const big = i === 0 || x.tier === 'gold';
+              return <a key={x.key} href={x.href} title={`${x.title}, ${won(x)}`} aria-label={`${x.title}, ${won(x)}`} className={`${big ? 'big' : ''} ${x.tier === 'gold' ? 'mas' : ''}`}>
+                <img src={x.cover} alt="" loading="lazy" />{big && <span className="cap">{x.name}<span>{won(x)}</span></span>}</a>;
+            })}</div>}
+          {done.length > 18 && <button type="button" className="pv-moreb" onClick={() => setAll(o => !o)}>{all ? 'Show fewer' : `Show ${done.length - 18} more`}</button>}
+          {dex.beaten > 0 && <button type="button" className="pv-moreb mt-[2px]" onClick={() => onPickDex('beaten')}>See all {dex.beaten.toLocaleString()} in the Dex</button>}
+
+          <h2 className="pv-h">In numbers</h2>
+          <div className="pv-nums">
+            {[['Points earned in the last 7 days', 'points in 7 days'], ['Points earned in the last 30 days', 'points in 30 days'], ['Average points per week', 'points a week'], ['RetroRatio', 'RetroRatio']].map(([k, label]) => (
+              <div key={k}><b>{stat(k)}</b><span>{label}</span></div>
+            ))}
+          </div>
+          <dl className="pv-rar">
+            {[['RetroPoints', profile.totalTruePoints.toLocaleString()], ['Average completion', stat('Average completion')], ['Started games beaten', stat('Started games beaten')], ['Total games beaten', stat('Total games beaten')],
+              ['Softcore points', stat('Points (softcore)')], ['Softcore achievements', stat('Achievements unlocked (softcore)')], ['Softcore rank', stat('Softcore rank')]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+        </div>
       </div>
     </main>
   );
@@ -586,10 +723,10 @@ const applyProgressView = (games, view) => {
 const progressViewCounts = (games, showMastered) => Object.fromEntries(PROGRESS_VIEWS.map(v => [v.value,
   v.value === 'all' ? games.filter(g => showMastered || !g.isMastered).length : applyProgressView(games, v.value).length]));
 
-const SearchField = ({ value, onChange }) => (
+const SearchField = ({ value, onChange, label = 'Search games' }) => (
   <div className="fsearch">
     <Search size={14} />
-    <input type="text" inputMode="search" value={value} onChange={e => onChange(e.target.value)} placeholder="Search games" aria-label="Search games" />
+    <input type="text" inputMode="search" value={value} onChange={e => onChange(e.target.value)} placeholder={label} aria-label={label} />
     {value && <button type="button" onClick={() => onChange('')} aria-label="Clear search"><X size={13} /></button>}
   </div>
 );
@@ -2198,7 +2335,8 @@ export default function App() {
   const setTab = (tab) => {
     if (tab === 'consoles') { window.location.assign('../console/'); return; }   // preview build: a tab that is a page
     setActiveTab(tab);
-    scrollToTabs(tabBarRef);
+    if (PREVIEW && activeTab === 'home') window.scrollTo(0, 0);   // its tab bar sits under the game's art; the next tab's is at the top
+    else scrollToTabs(tabBarRef);
     const url = new URL(window.location);
     url.searchParams.set('tab', tab);
     if (tab !== 'activity') url.searchParams.delete('view');
@@ -2232,7 +2370,7 @@ export default function App() {
       { id: 'stats',    label: 'Stats',    icon: tabIcon(PieChart) },
     ] : []),
   ];
-  useSwipeTabs(tabContentRef, profileTabs.map(t => t.id).filter(id => id !== 'consoles'), activeTab, setTab, !loadingProfile && !error && activeTab !== 'home');
+  useSwipeTabs(tabContentRef, profileTabs.map(t => t.id).filter(id => id !== 'consoles'), activeTab, setTab);
 
   // Preview build: the navigation's Home and Dex switch here without a reload, and light up with the tab
   useEffect(() => {
@@ -2363,7 +2501,7 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  if (loadingProfile && PREVIEW) return <div className="min-h-screen bg-page flex flex-col"><Topbar crumbs={[{ label: 'Cheevodex' }, { label: 'Profile' }]} /><PvSkeleton wall={activeTab !== 'home'} /></div>;
+  if (loadingProfile && PREVIEW) return <div className="min-h-screen bg-page flex flex-col"><Topbar crumbs={[{ label: 'Cheevodex' }, { label: 'Profile' }]} /><PvSkeleton wall={activeTab !== 'home' && activeTab !== 'overview'} /></div>;
   if (loadingProfile) return <ProfileLoadingSkeleton />;
   if (error || !PROFILE_DATA) return (
     <div className="min-h-screen bg-page flex flex-col">
@@ -2382,9 +2520,19 @@ export default function App() {
       <Topbar crumbs={[{ label: 'Cheevodex' }, { label: isVisitorMode ? targetUser : 'Home' }]} />
       <PvHome profile={PROFILE_DATA} games={ALL_GAMES} unlocks={allLoadedAchievements} visitor={isVisitorMode}
         unlocksLoading={(achievements === null && !achievementsError) || achievementsLoadingMore} unlocksError={achievementsError} onRetry={loadAchievements}
-        onOverview={() => { setTab('overview'); window.scrollTo(0, 0); }}
-        tabBar={<TabBar barRef={tabBarRef} className="px-1 md:px-4" tabs={profileTabs} active="home" onChange={id => { setTab(id); window.scrollTo(0, 0); }} />} />
+        onOverview={() => setTab('overview')} swipeRef={tabContentRef}
+        tabBar={<TabBar barRef={tabBarRef} className="px-1 md:px-4" tabs={profileTabs} active="home" onChange={setTab} />} />
       <Footer label="Cheevodex · Home" raHref={`${SITE_URL}/user/${PROFILE_DATA.username}`} />
+    </div>
+  );
+
+  if (PREVIEW && activeTab === 'overview') return (
+    <div className="min-h-screen bg-page text-ink font-sans flex flex-col [overflow-x:clip]">
+      <Topbar crumbs={[{ label: 'Cheevodex' }, { label: isVisitorMode ? targetUser : 'Profile' }]} />
+      <PvProfile profile={PROFILE_DATA} games={ALL_GAMES} unlocks={allLoadedAchievements} awards={awardItems} dex={dex} swipeRef={tabContentRef}
+        onPickDex={key => { pickDex(key); window.scrollTo(0, 0); }}
+        tabBar={<TabBar barRef={tabBarRef} className="px-1 md:px-4" tabs={profileTabs} active="overview" onChange={setTab} />} />
+      <Footer label="Cheevodex · Profile" raHref={`${SITE_URL}/user/${PROFILE_DATA.username}`} />
     </div>
   );
 
@@ -2433,7 +2581,7 @@ export default function App() {
         const art = (games.find(g => g.id === recentId) || games[0])?.background;
         const softOnly = PROFILE_DATA.totalPoints === 0;
         return (
-        <header className={`phead ${PREVIEW && activeTab !== 'overview' ? 'hidden' : 'lg:hidden'}`}>
+        <header className={`phead ${PREVIEW ? 'hidden' : 'lg:hidden'}`}>
           <ArtBg urls={[art]} variant="art-header" />
           <div className="phead-in">
             <div className="phead-main">
@@ -2485,11 +2633,11 @@ export default function App() {
         );
       })()}
 
-      <main className={PREVIEW && activeTab !== 'overview' ? 'mx-auto px-4 md:px-8 pb-6 flex-1 w-full' : 'max-w-5xl lg:max-w-[80rem] mx-auto px-4 md:px-8 pt-1 pb-6 lg:pt-6 flex-1 w-full'}>
-        {PREVIEW && activeTab !== 'overview' && <h1 className="sr-only">{profileTabs.find(t => t.id === activeTab)?.label === 'Yours' ? 'Dex' : profileTabs.find(t => t.id === activeTab)?.label}</h1>}
+      <main className={PREVIEW ? 'mx-auto px-4 md:px-8 pb-6 flex-1 w-full' : 'max-w-5xl lg:max-w-[80rem] mx-auto px-4 md:px-8 pt-1 pb-6 lg:pt-6 flex-1 w-full'}>
+        {PREVIEW && <h1 className="sr-only">{profileTabs.find(t => t.id === activeTab)?.label === 'Yours' ? 'Dex' : profileTabs.find(t => t.id === activeTab)?.label}</h1>}
         {/* Desktop (≥1024px): the identity rail pinned on the left, tabs and content on the right */}
-        <div className={PREVIEW && activeTab !== 'overview' ? '' : 'lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8 lg:items-start'}>
-        {!(PREVIEW && activeTab !== 'overview') && (() => {
+        <div className={PREVIEW ? '' : 'lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8 lg:items-start'}>
+        {!PREVIEW && (() => {
           const lp = profileData?.mostRecentGame?.lastPlayed;
           const lpTs = lp ? new Date(lp.includes('T') ? lp : lp.replace(' ', 'T') + 'Z').getTime() : null;
           const dot = lpTs && (Date.now() - lpTs) < 60 * 60 * 1000 ? 'var(--online)'
@@ -2666,7 +2814,7 @@ export default function App() {
             />
           </>) : activeTab === 'activity' ? (
             achievements === null && achievementsLoadingMore
-              ? <ActivitySkeleton />
+              ? PREVIEW ? <div className="pv-full"><PvWait head n={8} /></div> : <ActivitySkeleton />
               : <>
                 {achievementsError && <ErrorNotice title="Only some of your unlocks loaded." error={achievementsError} onRetry={loadAchievements} />}
                 <ActivityTab
@@ -2679,7 +2827,7 @@ export default function App() {
                 /></>
           ) : activeTab === 'backlog' ? (
             backlogError ? <ErrorState as="h2" title="Your backlog didn't load" error={backlogError} onRetry={() => { setBacklogData(null); setBacklogError(null); }} />
-            : backlogData === null ? (
+            : backlogData === null ? PREVIEW ? <div className="pv-full"><PvWait head n={8} /></div> : (
               <div className="flex flex-col gap-2">
                 {[...Array(8)].map((_, i) => (
                   <div key={i} className="flex items-center gap-3 p-3 bg-box border border-line-2 rounded-[3px]">
@@ -2769,6 +2917,12 @@ export default function App() {
               const line = (g, sub = false) => {
                 const st = getStatus(g);
                 const pct = pctOf(g);
+                if (PREVIEW) return (
+                  <PvRow key={g.id} small className={sub ? 'under' : ''} href={`../game/?id=${g.id}${compareParam}`} img={sub ? null : g.icon} dim={st === 'notstarted' || st === 'noach'}
+                    title={sub ? g.subsetName || 'Subset' : g.baseTitle || g.title} p={pct} tone={st === 'mastered' ? 'mas' : isBeat(g) ? 'beat' : ''}
+                    sub={[!sub && g.isSubset && g.subsetName, ...(g.tags || []), st === 'noach' ? 'No achievements yet' : st === 'inprogress' ? `${g.numAwarded} of ${g.achievementsTotal}` : `${g.achievementsTotal} achievements`, `No. ${g.id}`].filter(Boolean).join(', ')}
+                    {...(st === 'inprogress' ? { n: Math.floor(pct), unit: '%' } : { end: <span className={`e ${st === 'mastered' ? 'text-gold' : ''}`}>{st === 'mastered' ? 'Mastered' : st === 'notstarted' && g.pointsTotal > 0 ? `${g.pointsTotal.toLocaleString()} pts` : ''}</span> })} />
+                );
                 const end = <span className="bline-e">
                   {st === 'inprogress' && <>
                     <span className="bline-c num">{g.numAwarded}<span>/{g.achievementsTotal}</span></span>
@@ -2805,6 +2959,49 @@ export default function App() {
                   </a>
                 );
               };
+
+              if (PREVIEW) {
+                const count = v => v === 'all' ? BACKLOG.games.length : BACKLOG.games.filter(g => getStatus(g) === v).length;
+                const narrowed = backlogSearch || backlogStatusFilter !== 'all';
+                return (
+                  <div className="pv-full">
+                    <PvHead n={narrowed ? filtered.length : BACKLOG.total || BACKLOG.games.length} a={narrowed ? `of ${BACKLOG.games.length.toLocaleString()} games` : 'games you want to play'} b={backlogLoadingMore ? `${BACKLOG.games.length.toLocaleString()} loaded so far` : `${count('inprogress')} started`} />
+                    <div className="pv-tools">
+                      <div className="frow" role="group" aria-label="Status">
+                        {[['all', 'All'], ['notstarted', 'Not started'], ['inprogress', 'Started'], ['mastered', 'Mastered'], ['noach', 'No achievements']].map(([v, l]) => (
+                          <button type="button" key={v} onClick={() => setBacklogStatusFilter(v)} aria-pressed={backlogStatusFilter === v} className={`fchip ${backlogStatusFilter === v ? 'on' : ''}`}>{l}<span className="n num">{count(v).toLocaleString()}</span></button>
+                        ))}
+                      </div>
+                      <div className="pv-sw"><button type="button" onClick={refreshBacklog} disabled={backlogRefreshing} aria-label="Load the backlog again" title={backlogTs ? `Synced ${timeAgo(backlogTs)}` : undefined}><RefreshCw size={15} className={backlogRefreshing ? 'animate-spin' : ''} /></button></div>
+                    </div>
+                    <div className="pv-more"><SearchField value={backlogSearch} onChange={setBacklogSearch} label="Search the backlog or a No." /></div>
+                    {showNext && started.length > 0 && <>
+                      <h2 className="pv-h !pt-3">Closest to done<span>{started.length} started</span></h2>
+                      <div className="pv-wall pv-nx">{started.slice(0, UP_NEXT_MAX).map(g => (
+                        <a key={g.id} href={`../game/?id=${g.id}${compareParam}`} title={g.title} style={{ '--p': `${pctOf(g)}%` }}>
+                          <img className="un" src={g.icon} alt="" loading="lazy" /><img className="up" src={g.icon} alt="" loading="lazy" />
+                          <span className="cap">{g.baseTitle || g.title}<span>{Math.floor(pctOf(g))}%{isBeat(g) ? ', beaten' : ''}</span></span>
+                        </a>
+                      ))}</div>
+                    </>}
+                    {volumes.length > 1 && (
+                      <nav className="pv-tools !pt-4 !pb-0" aria-label="Consoles"><div className="frow">{volumes.map(v => (
+                        <button key={v.name} type="button" className="fchip" onClick={() => document.getElementById(volId(v.name))?.scrollIntoView({ block: 'start' })}>{v.name}<span className="n num">{v.games.length}</span></button>
+                      ))}</div></nav>
+                    )}
+                    {volumes.length === 0 && (BACKLOG.games.length === 0 ? <PvNone title="Your backlog is empty">Games you mark “Want to Play” on RetroAchievements show up here.</PvNone>
+                      : <PvNone title="Nothing in your backlog matches"><button type="button" className="fchip on" onClick={() => { setBacklogSearch(''); setBacklogStatusFilter('all'); }}>Clear filters</button></PvNone>)}
+                    {volumes.map(v => (
+                      <section key={v.name} id={volId(v.name)} className="pv-vol">
+                        <h2 className="pv-h">{v.name}<span>{v.games.length} {v.games.length === 1 ? 'game' : 'games'}{v.started > 0 && `, ${v.started} started`}{v.mastered > 0 && <>, <span className="text-gold">{v.mastered} mastered</span></>}</span></h2>
+                        <div className="pv-idx">{byLetter(stackSubsets(v.games)).map(([L, entries]) => (
+                          <div key={L} className="pv-let"><b aria-hidden="true">{L}</b><div>{entries.map(({ game, subsets }) => <div key={game.id}>{line(game)}{subsets.map(sg => line(sg, true))}</div>)}</div></div>
+                        ))}</div>
+                      </section>
+                    ))}
+                  </div>
+                );
+              }
 
               return (
                 <>
@@ -2917,7 +3114,41 @@ export default function App() {
                 </>
               );
             })()}</>
-          ) : (
+          ) : PREVIEW ? (() => {
+            const month = ALL_GAMES.filter(g => Date.now() - raDateMs(g.lastPlayedStr) < 30 * 24 * 60 * 60 * 1000).length;
+            const sw = (
+              <div className="pv-sw" role="group" aria-label="View">
+                <button type="button" className={gameView === 'list' ? 'on' : ''} aria-pressed={gameView === 'list'} aria-label="List" onClick={() => setGameView('list')}><List size={15} /></button>
+                <button type="button" className={gameView === 'tiles' ? 'on' : ''} aria-pressed={gameView === 'tiles'} aria-label="Screenshots" onClick={() => setGameView('tiles')}><LayoutGrid size={15} /></button>
+              </div>
+            );
+            const rules = PROGRESS_VIEWS.find(v => v.value === progressFilter)?.rules;
+            return activeTab === 'recent' ? (
+              <div className="pv-full">
+                {recentSearch ? <PvHead n={displayedGames.length} a={displayedGames.length === 1 ? 'game found' : 'games found'} b="the last played first" />
+                  : <PvHead n={month} a={month === 1 ? 'game played in 30 days' : 'games played in 30 days'} b={`${ALL_GAMES.length.toLocaleString()} ever`} />}
+                <div className="pv-tools"><SearchField value={recentSearch} onChange={setRecentSearch} label="Search every game you played" />{sw}</div>
+                {displayedGames.length === 0 ? <PvNone title={recentSearch ? 'No game you played matches' : 'No games played yet'} /> : <PvGames games={displayedGames} view={gameView} />}
+              </div>
+            ) : (
+              <div className="pv-full">
+                <PvHead n={displayedGames.length} a={progressFilter === 'all' ? 'games started' : PROGRESS_VIEWS.find(v => v.value === progressFilter)?.label.toLowerCase()} b={progressFilter === 'all' ? `${progressCounts.nearly} nearly there` : rules?.map(([, text], i) => <React.Fragment key={i}>{i > 0 && ', '}{text}</React.Fragment>)} />
+                <div className="pv-tools">
+                  <div className="frow" role="group" aria-label="Show">{PROGRESS_VIEWS.map(v => (
+                    <button type="button" key={v.value} onClick={() => setProgressFilter(v.value)} aria-pressed={progressFilter === v.value} className={`fchip ${progressFilter === v.value ? 'on' : ''}`}>{v.label}<span className="n num">{progressCounts[v.value].toLocaleString()}</span></button>
+                  ))}</div>{sw}
+                </div>
+                <div className="pv-more">
+                  <SearchField value={progressSearch} onChange={setProgressSearch} />
+                  {progressFilter === 'all' && <div className="flex gap-2">
+                    <span className="fselect-w !max-w-none flex-1"><select value={progressSort} onChange={e => setProgressSort(e.target.value)} className="fselect" aria-label="Sort">{PROGRESS_SORTS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></span>
+                    <button type="button" onClick={() => setShowMastered(v => !v)} aria-pressed={showMastered} className={`fchip ${showMastered ? 'on' : ''}`}>{showMastered ? <Check size={14} /> : <Plus size={14} />}Mastered too</button>
+                  </div>}
+                </div>
+                {displayedGames.length === 0 ? <PvNone title={progressSearch ? 'No game here matches' : 'No games here'} /> : <PvGames games={displayedGames} view={gameView} />}
+              </div>
+            );
+          })() : (
               <>
               {activeTab === 'progress' && (
                 <ProgressFilterBar

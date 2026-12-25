@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ChevronDown, GitCommit } from 'lucide-react';
 import { Topbar, Footer } from '../assets/ui.js';
+import { PREVIEW, PvHead, PvWait, PvNone } from '../assets/preview.js';
 
 // ── Parser ─────────────────────────────────────────────────────────────────────
 // Parses the changelog markdown into: [{ date, sections: [{ title, entries[] }] }]
@@ -190,6 +191,43 @@ const Release = ({ date, summary, sections, defaultOpen }) => {
     );
 };
 
+// ── Preview build: the newest release in full, the older ones as rows that open ──
+const PvEntries = ({ entries }) => <ul>{entries.map((t, i) => {
+    const { head, rest } = splitEntry(t);
+    return <li key={i} className={/,$/.test(head) ? 'run' : ''}><b>{renderText(head)}</b>{rest && <span>{renderText(rest)}</span>}</li>;
+})}</ul>;
+const PvSections = ({ sections }) => sortSections(sections).sort((a, b) => TECHNICAL.has(a.title) - TECHNICAL.has(b.title)).map(sec => TECHNICAL.has(sec.title)
+    ? <details key={sec.title} className="pv-clt"><summary>{sec.title}<span>{sec.entries.length}<ChevronDown size={16} /></span></summary><PvEntries entries={sec.entries} /></details>
+    : <section key={sec.title} className="pv-cls"><h3>{sec.title}</h3><PvEntries entries={sec.entries} /></section>);
+const PvRelease = ({ date, summary, sections }) => {
+    const { version, label } = splitTitle(date), [open, setOpen] = useState(() => window.location.hash === `#${slug(version)}`);
+    const when = versionDate(version), n = sections.reduce((t, s) => t + s.entries.length, 0);
+    return (
+        <div id={slug(version)} className={`pv-clr ${open ? 'open' : ''}`}>
+            <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+                <span><b>{label || when || version}</b><span>{[label && when, `${n} ${n === 1 ? 'change' : 'changes'}`].filter(Boolean).join(', ')}</span></span>
+                <em>{version.replace(/^v/, '')}</em>
+            </button>
+            {open && <div>{summary && <p className="pv-note">{renderText(summary)}</p>}<PvSections sections={sections} /></div>}
+        </div>
+    );
+};
+const PvChangelog = ({ releases, since }) => {
+    if (!releases) return <PvWait head n={8} />;
+    if (!releases.length) return <PvNone title="The changelog didn’t load">Check your connection and reload the page.</PvNone>;
+    const [newest, ...older] = releases, { version, label } = splitTitle(newest.date), when = versionDate(version);
+    return <>
+        <h1 className="sr-only">Changelog</h1>
+        <PvHead n={releases.length} a="releases" b={`since ${since}`} />
+        <article id={slug(version)}>
+            <h2 className="pv-h !mt-0">{label || when}<span>{when}</span></h2>
+            {newest.summary && <p className="pv-note !pt-0">{renderText(newest.summary)}</p>}
+            <PvSections sections={newest.sections} />
+        </article>
+        {older.length > 0 && <><h2 className="pv-h">Before that</h2>{older.map(r => <PvRelease key={r.date} {...r} />)}</>}
+    </>;
+};
+
 // ── App ───────────────────────────────────────────────────────────────────────
 
 const App = () => {
@@ -212,7 +250,8 @@ const App = () => {
 
             <Topbar crumbs={[{ label: 'Cheevodex', href: '../profile/' }, { label: 'Changelog' }]} />
 
-            <header className="phead">
+            {PREVIEW && <main className="pv-clog flex-1 w-full"><PvChangelog releases={releases} since={first && (versionDate(first) ?? first)} /></main>}
+            {!PREVIEW && <header className="phead">
                 <div className="phead-in max-w-4xl md:px-8">
                     <div className="flex items-center gap-2.5">
                         <span className="sec-mark" />
@@ -228,9 +267,9 @@ const App = () => {
                         </div>
                     )}
                 </div>
-            </header>
+            </header>}
 
-            <main className="max-w-4xl mx-auto px-4 md:px-8 py-5 flex-1 w-full clog">
+            {!PREVIEW && <main className="max-w-4xl mx-auto px-4 md:px-8 py-5 flex-1 w-full clog">
                 {releases === null ? (
                     <div className="flex flex-col gap-3">
                         {[...Array(5)].map((_, i) => <div key={i} className="shimmer h-[34px] rounded-[2px]" />)}
@@ -256,7 +295,7 @@ const App = () => {
                         </div>
                     </>
                 )}
-            </main>
+            </main>}
 
             <Footer label="Cheevodex · Changelog" />
 

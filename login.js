@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { validateCredentials, getCredentials, clearCredentials } from './profile/utils/ra-api.js';
 
+const PREVIEW = document.documentElement.classList.contains('pv');   // the preview build (assets/tw-config.js)
+
 function LoginPage() {
   const [username, setUsername]     = useState('');
   const [apiKey, setApiKey]         = useState('');
@@ -50,6 +52,34 @@ function LoginPage() {
       </div>
     );
   }
+
+  if (PREVIEW) return (
+    <main className="pv-login">
+      <div className="art"><img src="./assets/appicon.svg" alt="" /></div>
+      <div className="in">
+        <h1>Cheevodex</h1>
+        <p className="lead">Every game you play on RetroAchievements, in one dex.</p>
+        <form onSubmit={handleSubmit}>
+          <label htmlFor="ra-user">RetroAchievements username</label>
+          <input id="ra-user" type="text" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck="false" disabled={loading} />
+          <label htmlFor="ra-key">Web API key</label>
+          <div className="key">
+            <input id="ra-key" type={showKey ? 'text' : 'password'} value={apiKey} onChange={e => setApiKey(e.target.value)} autoComplete="current-password" disabled={loading} />
+            <button type="button" onClick={() => setShowKey(v => !v)} aria-label={showKey ? 'Hide the key' : 'Show the key'}>{showKey ? 'Hide' : 'Show'}</button>
+          </div>
+          {error && <p className="bad" role="alert">{error}</p>}
+          <button type="submit" disabled={loading || !username.trim() || !apiKey.trim()}>{loading ? 'Connecting' : 'Connect'}</button>
+        </form>
+        <h2>Where your key is</h2>
+        <ol>
+          <li><span>Log in at <a href="https://retroachievements.org" target="_blank" rel="noreferrer">retroachievements.org</a></span></li>
+          <li><span>Open <a href="https://retroachievements.org/settings" target="_blank" rel="noreferrer">Settings</a> and find Keys</span></li>
+          <li><span>Copy the Web API Key</span></li>
+        </ol>
+        <p className="fine">Your key stays in this browser and goes only to RetroAchievements. Cheevodex is unofficial and not affiliated with them. <a href="https://yozuryu.github.io/cheevodex-site/">See what Cheevodex does</a></p>
+      </div>
+    </main>
+  );
 
   return (
     <div className="min-h-screen bg-page flex flex-col items-center justify-center px-4 py-12">

@@ -49,3 +49,45 @@ export function PvSkeleton({ wall = false }) {
     wall ? h('div', { className: 'shimmer pv-sk-head' }) : [h('div', { key: 'h', className: 'shimmer pv-sk-hero' }), h('div', { key: 'f', className: 'shimmer pv-sk-field' })],
     h('div', { className: wall ? 'pv-wall' : 'pv-board' }, Array.from({ length: wall ? 28 : 24 }, (_, i) => h('div', { key: i, className: 'shimmer pv-sk-cell' }))));
 }
+
+// ── The kit every list page is built from ──
+
+// The top of a page or tab: one big number and what it counts (a, then b in grey). children: a control under it
+export function PvHead({ n, a, b, tone }) {
+  const t = typeof n === 'number' ? n.toLocaleString() : n;
+  return h('div', { className: 'pv-dexh' },
+    h('b', { className: `${String(t).length > 4 ? 'long' : ''} ${tone ?? ''}` }, t),
+    h('p', null, a, b ? [h('br', { key: 'br' }), h('span', { key: 'b', className: 'text-ink-2' }, b)] : null));
+}
+
+// One row: a picture from edge to edge, a name, what it is, how it stands; a number in large on the right, and how far
+// it is as a line along its foot. Props: img, dim (not started: in blue), title, sub, line, n + unit, tone ('mas' | 'beat'),
+// p (0-100, the foot line), small, end (instead of n); href makes it a link, onClick a button
+export function PvRow({ img, dim, title, sub, line, n, unit, tone = '', p, small, end, className = '', ...rest }) {
+  return h(rest.href ? 'a' : rest.onClick ? 'button' : 'div', { ...(rest.onClick && !rest.href ? { type: 'button' } : {}), ...rest, className: `pv-mv ${small ? 's' : ''} ${className}` },
+    h('span', { className: `pic ${dim ? 'lk' : ''}` }, img ? h('img', { src: img, alt: '', loading: 'lazy', onError: e => { e.currentTarget.style.visibility = 'hidden'; } }) : null),
+    h('span', { className: 'min-w-0 tx' }, h('b', null, title), sub ? h('span', null, sub) : null, line ? h('span', { className: 'n' }, line) : null),
+    end ?? (n != null ? h('em', { className: n === 0 ? 'zero' : tone }, typeof n === 'number' ? n.toLocaleString() : n, unit ? h('i', null, unit) : null) : null),
+    p > 0 ? h('u', { 'aria-hidden': true }, h('i', { className: tone, style: { width: `${Math.min(100, p)}%` } })) : null);
+}
+
+// What people wrote: face, name, when, words
+export function PvComments({ list }) {
+  return h('div', { className: 'pv-cms' }, list.map((c, i) => h('div', { key: `${c.user}-${i}` },
+    h('a', { href: `../profile/?u=${c.user}`, tabIndex: -1, 'aria-hidden': true }, h('img', { src: c.pic, alt: '', loading: 'lazy', onError: e => { e.currentTarget.style.visibility = 'hidden'; } })),
+    h('div', { className: 'min-w-0' },
+      h('div', { className: 'h' }, h('a', { href: `../profile/?u=${c.user}` }, c.user), h('span', null, c.when)),
+      h('p', null, c.text)))));
+}
+
+// Rows on their way
+export function PvWait({ n = 6, small, head }) {
+  return h('div', { 'aria-busy': true, 'aria-label': 'Loading' },
+    head ? h('div', { className: 'shimmer pv-sk-head' }) : null,
+    Array.from({ length: n }, (_, i) => h('div', { key: i, className: `shimmer pv-sk-row ${small ? 's' : ''}` })));
+}
+
+// Nothing to show, said out loud; children: a way on
+export function PvNone({ title, children }) {
+  return h('div', { className: 'pv-none' }, h('b', null, title), children);
+}

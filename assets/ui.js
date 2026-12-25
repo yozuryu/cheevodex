@@ -337,7 +337,7 @@ export function Topbar({ crumbs = [], right }) {
 export function Footer({ label, raHref }) {
   return React.createElement(
     'footer',
-    { className: 'bg-box border-t-2 border-line px-4 md:px-8 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 mt-auto' },
+    { className: 'ft bg-box border-t-2 border-line px-4 md:px-8 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 mt-auto' },
     React.createElement('div', { className: 'w-[3px] h-[18px] rounded-[1px] bg-accent opacity-50 shrink-0' }),
     React.createElement('div', { className: 'text-[11px] text-ink-3 min-w-0' }, label),
     React.createElement('div', { key: 'unofficial', className: 'text-[11px] text-ink-3 ml-auto' }, 'Unofficial. Not affiliated with RetroAchievements.'),

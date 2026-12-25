@@ -7,7 +7,7 @@ import { getCredentials, clearCredentials, getAchievementUnlocks, getGameInfoAnd
 import { Topbar, Footer, ErrorState, BackLink } from '../assets/ui.js';
 import { TabBar } from '../assets/tabs.js';
 import { ArtBg } from '../assets/sheet.js';
-import { PREVIEW, PvSkeleton } from '../assets/preview.js';
+import { PREVIEW, PvSkeleton, PvRow, PvComments, PvWait, PvNone } from '../assets/preview.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -62,6 +62,8 @@ function PvRank({ set, achId, data }) {
     </p>
   </>;
 }
+
+const picOf = p => p.userPic ? getMediaUrl(p.userPic) : `${MEDIA_URL}/UserPic/${p.user}.png`;
 
 // ── Main app ──────────────────────────────────────────────────────────────────
 
@@ -301,7 +303,15 @@ function AchievementApp() {
           <div className="pv-at">
             <h1>{ach?.title}</h1>
             <p>{ach?.description}</p>
-            <div className="ah-meta">{meta}{typeConf && <span style={{ color: typeConf.color }}><typeConf.Icon size={11} />{typeConf.label}</span>}</div>
+            <p className="by">
+              {typeConf && <span className={ach.type === 'missable' ? 'text-warn' : 'text-ink'}>{ach.type === 'missable' ? 'Missable' : ach.type === 'win_condition' ? 'Beats the game' : 'Part of the story'}. </span>}
+              {[ach?.author && `By ${ach.author}`, ach?.dateCreated && `added ${formatDate(ach.dateCreated)}`].filter(Boolean).join(', ')}
+              {achId && <a href={`${SITE_URL}/achievement/${achId}`} target="_blank" rel="noreferrer" aria-label="View on RetroAchievements">RA<ExternalLink size={13} /></a>}
+            </p>
+          </div>
+          <div className="pv-nums t two">
+            <div><b className="text-gold">{ach?.points}</b><span>{ach?.points === 1 ? 'point' : 'points'}</span></div>
+            {ratio > 1 && <div title="RetroPoints ratio: how much rarer than its points"><b>×{ratio.toFixed(1)}</b><span>RetroPoints for each point</span></div>}
           </div>
           {achData && <PvRank set={setOrder} achId={achId} data={achData} />}
           {(prevAch || nextAch) && (
@@ -396,7 +406,7 @@ function AchievementApp() {
       </div>}
 
       {/* ── Content ── */}
-      <div className={`flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 ${PREVIEW ? 'pv-fill pb-6' : 'py-6'}`}>
+      <div className={PREVIEW ? 'pv-fill flex-1 w-full min-w-0' : 'flex-1 max-w-4xl mx-auto w-full px-4 md:px-8 py-6'}>
 
         {/* Your Status — always visible (the preview says it under the badge) */}
         {!PREVIEW && <div className="mb-5">
@@ -435,14 +445,31 @@ function AchievementApp() {
         </div>}
 
         {/* ── Tab bar (assets/tabs.js) ── */}
-        <TabBar className="-mx-4 md:-mx-8 px-2 md:px-6 mb-1" active={activeTab} onChange={switchTab} tabs={[
+        <TabBar className={PREVIEW ? 'px-1 md:px-4' : '-mx-4 md:-mx-8 px-2 md:px-6 mb-1'} active={activeTab} onChange={switchTab} tabs={[
           { id: 'unlocks',   label: 'Recent Unlocks', icon: <Users size={15} />, count: achData?.unlocksCount != null ? achData.unlocksCount.toLocaleString() : null },
           { id: 'comments',  label: 'Comments',  icon: <MessageSquare size={15} /> },
           { id: 'changelog', label: 'Changelog', icon: <History size={15} /> },
         ]} />
 
+        {/* ── The tabs in the preview build ── */}
+        {PREVIEW && activeTab === 'unlocks' && <>
+          {unlocks.length === 0 ? <PvNone title="Nobody has it yet">Be the first.</PvNone>
+            : unlocks.map((u, i) => <PvRow key={`${u.user}-${i}`} small href={`../profile/?u=${u.user}`} img={picOf(u)} title={u.user} sub={formatTimeAgo(u.dateAwarded, new Date().toISOString())}
+              end={<span className={`e ${u.hardcoreMode ? 'text-gold' : ''}`}>{u.hardcoreMode ? 'Hardcore' : 'Softcore'}</span>} />)}
+          {hasMoreUnlocks && <button type="button" onClick={loadMoreUnlocks} disabled={loadingMore} className="pv-moreb">{loadingMore ? 'Loading more' : `Show more, ${(achData.unlocksCount - unlocks.length).toLocaleString()} left`}</button>}
+        </>}
+        {PREVIEW && activeTab !== 'unlocks' && <>
+          {commentsError ? <ErrorState as="h2" title="Comments didn't load" error={commentsError} onRetry={() => setCommentsError(null)} />
+            : comments === null ? <PvWait small n={6} />
+            : activeTab === 'comments' ? (userComments.length === 0 ? <PvNone title="No comments yet">Nobody has written about this one.</PvNone>
+              : <PvComments list={userComments.map(c => ({ user: c.user, pic: picOf(c), when: formatTimeAgo(c.submitted), text: c.commentText }))} />)
+            : changelogEntries.length === 0 ? <PvNone title="No changes yet">It is as it was first made.</PvNone>
+              : changelogEntries.map((c, i) => <div key={i} className="pv-fl log"><p>{c.commentText}</p><span>{formatTimeAgo(c.submitted)}</span></div>)}
+          {comments !== null && comments.length < commentsTotal && <button type="button" onClick={loadMoreComments} disabled={loadingMoreComments} className="pv-moreb">{loadingMoreComments ? 'Loading more' : `Show more, ${(commentsTotal - comments.length).toLocaleString()} left`}</button>}
+        </>}
+
         {/* ── Recent Unlocks tab ── */}
-        {activeTab === 'unlocks' && (
+        {!PREVIEW && activeTab === 'unlocks' && (
           <div>
             <div className="flex flex-col gap-[2px]">
               {unlocks.length === 0 ? (
@@ -480,7 +507,7 @@ function AchievementApp() {
         )}
 
         {/* ── Comments tab ── */}
-        {activeTab === 'comments' && (
+        {!PREVIEW && activeTab === 'comments' && (
           <div>
             {commentsError ? <ErrorState as="h2" title="Comments didn't load" error={commentsError} onRetry={() => setCommentsError(null)} />
             : comments === null ? (
@@ -539,7 +566,7 @@ function AchievementApp() {
         )}
 
         {/* ── Changelog tab ── */}
-        {activeTab === 'changelog' && (
+        {!PREVIEW && activeTab === 'changelog' && (
           <div>
             {commentsError ? <ErrorState as="h2" title="Comments didn't load" error={commentsError} onRetry={() => setCommentsError(null)} />
             : comments === null ? (

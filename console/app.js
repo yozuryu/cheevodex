@@ -10,7 +10,7 @@ import {
 import { words, withIni, makeSearcher } from '../assets/match.js';
 import { Topbar, Footer, ErrorState } from '../assets/ui.js';
 import { TabBar } from '../assets/tabs.js';
-import { PREVIEW, PvField } from '../assets/preview.js';
+import { PREVIEW, PvField, PvRow, PvWait, PvNone } from '../assets/preview.js';
 
 // ── Consoles: every console and its games, and one search over all of them ──────────────────────────────
 // The catalog is what this device has saved (IDB `games` / `consoles`); a console's list loads on demand,
@@ -122,6 +122,12 @@ function GameRow({ g, consoleName, comp }) {
   const played = comp && comp.numAwarded > 0;
   const pct = played && comp.maxPossible ? Math.min(100, comp.numAwarded / comp.maxPossible * 100) : 0;
   const mastered = played && comp.maxPossible > 0 && comp.numAwarded >= comp.maxPossible;
+  if (PREVIEW) {
+    const t = parseTitle(g.title);
+    return <PvRow href={`../game/?id=${g.id}`} img={g.imageIcon ? getMediaUrl(g.imageIcon) : null} dim={!played} title={t.baseTitle} sub={[t.isSubset && t.subsetName, consoleName, ...t.tags].filter(Boolean).join(', ') || null}
+      line={g.numAchievements > 0 ? `${played ? `${comp.numAwarded} of ${comp.maxPossible}` : `${g.numAchievements} achievements`}, ${n0(g.points || 0)} points` : 'No achievements'}
+      n={played ? Math.floor(pct) : null} unit="%" p={pct} tone={mastered ? 'mas' : ''} />;
+  }
   return (
     <a href={`../game/?id=${g.id}`} className="cn-game">
       {g.imageIcon
@@ -148,7 +154,7 @@ function GameRow({ g, consoleName, comp }) {
   );
 }
 
-const GamesSkeleton = ({ n = 10 }) => (
+const GamesSkeleton = ({ n = 10 }) => PREVIEW ? <div className="pv-bleed"><PvWait n={n} /></div> : (
   <div className="flex flex-col gap-[2px]" aria-busy="true">
     {[...Array(n)].map((_, i) => (
       <div key={i} className="flex items-center gap-3 px-3 py-2.5 bg-box rounded-[2px]">
@@ -464,10 +470,20 @@ function ConsolesApp() {
 
   const list = (
     results === null ? (current && stateOf(current.id).kind !== 'loaded' ? <GamesSkeleton /> : searching ? <GamesSkeleton n={6} /> : null)
-    : results.length === 0 ? (
+    : results.length === 0 ? PREVIEW ? (
+      <div className="pv-bleed"><PvNone title={searching ? `Nothing ${current ? `on ${current.name}` : 'saved here'} matches “${term}”` : 'No games here'}>
+        {ach !== 'all' && <button type="button" className="fchip on" onClick={() => setAchF('all')}>Show all games</button>}
+      </PvNone></div>
+    ) : (
       <div className="cn-none">
         <b>{searching ? `Nothing ${current ? `on ${current.name}` : 'saved here'} matches “${term}”` : 'No games here'}</b>
         {ach !== 'all' && <button type="button" className="fchip" onClick={() => setAchF('all')}>Show all games</button>}
+      </div>
+    ) : PREVIEW ? (
+      <div className="pv-bleed">
+        <h2 className="pv-h !mt-2">{n0(results.length)} {searching ? (results.length === 1 ? 'match' : 'matches') : results.length === 1 ? 'game' : 'games'}{searching && !current && savedConsoles < (consoles?.length || 0) && <span>in {savedConsoles} of {consoles.length} consoles</span>}</h2>
+        <div className="pv-rows">{results.slice(0, shown).map(g => <GameRow key={g.id} g={g} consoleName={!current ? byConsole[g.consoleId]?.name : null} comp={completion?.[g.id]} />)}</div>
+        {results.length > shown && <button type="button" className="pv-moreb" onClick={() => setShown(s => s + PAGE * 2)}>Show more, {n0(results.length - shown)} left</button>}
       </div>
     ) : (<>
       <div className="cn-count"><b className="num">{n0(results.length)}</b> {searching ? `match${results.length === 1 ? '' : 'es'}` : results.length === 1 ? 'game' : 'games'}{searching && !current && savedConsoles < (consoles?.length || 0) && <span> · in {savedConsoles} of {consoles.length} consoles</span>}</div>
@@ -606,10 +622,10 @@ function ConsolesApp() {
             {loadBar}
             {inside ? <div key={`${consoleId}-${term}-${ach}`} className="anim-fade">{list}</div>
               : consoles === null || catalog === null ? (
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">{[...Array(12)].map((_, i) => <div key={i} className="shimmer h-[58px] rounded-[3px]" />)}</div>
+                <div className={PREVIEW ? 'pv-cons' : 'grid grid-cols-2 md:grid-cols-3 gap-2'}>{[...Array(12)].map((_, i) => <div key={i} className={PREVIEW ? 'shimmer aspect-square' : 'shimmer h-[58px] rounded-[3px]'} />)}</div>
               ) : (<>
                 <div className="frow" role="group" aria-label="Group consoles">
-                  <span className="text-[11px] text-ink-3 shrink-0">Group by</span>
+                  <span className={`${PREVIEW ? 'text-[14px] text-ink-2 mr-1' : 'text-[11px] text-ink-3'} shrink-0`}>Group by</span>
                   {[['publisher', 'Maker'], ['era', 'Generation']].map(([v, l]) => (
                     <button key={v} type="button" onClick={() => setGroup(v)} aria-pressed={grouping === v} className={`fchip ${grouping === v ? 'on' : ''}`}>{l}</button>
                   ))}
