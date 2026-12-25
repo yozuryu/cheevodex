@@ -9,15 +9,27 @@ export const PREVIEW = document.documentElement.classList.contains('pv');
 
 export const pctOf = (n, total) => total > 0 ? Math.floor(n / total * 100) : 0;
 
-// The game's own screen, sharp and edge to edge. art: the first that exists (a screenshot, else the icon blown up)
-export function PvHero({ art = [], top, title, sub, children }) {
+// What a game's title says beside its name: a chip for Subset and for each ~tag~ (Homebrew, Hack...). g: parseTitle()'s
+// fields. Wherever a game is named, these go with it. An <i>, so the rows' own span rules leave it alone
+export function PvMarks({ g }) {
+  return [g?.isSubset ? 'Subset' : null, ...(g?.tags || [])].filter(Boolean).map(t => h('i', { key: t, className: `pv-tag${t === 'Subset' ? ' sub' : ''}` }, t));
+}
+// The line under a game's name: its chips, the subset's name, then the rest
+export const pvSub = (g, ...rest) => {
+  const text = [g?.isSubset && g.subsetName, ...rest].filter(Boolean).join(', ');
+  return g?.isSubset || g?.tags?.length || text ? [h(PvMarks, { key: 'm', g }), text] : null;
+};
+
+// The game's own screen, sharp and edge to edge: art is the first screenshot that exists. icon: a badge, a face or a game's
+// icon beside the name, near its own size (never blown up); lk: not earned, in blue. Without a screenshot it is a plain header
+export function PvHero({ art = [], icon, lk, top, title, sub, children }) {
   const src = art.find(Boolean);
-  return h('section', { className: 'pv-hero' },
+  const name = [h('h1', { key: 'h' }, title), sub ? h('div', { key: 's', className: 'pv-hero-sub' }, sub) : null];
+  return h('section', { className: `pv-hero${src ? '' : ' flat'}` },
     src ? h('img', { src, alt: '', className: 'pv-art' }) : null,
     h('div', { className: 'pv-hero-top' }, top),
     h('div', { className: 'pv-hero-id' },
-      h('h1', null, title),
-      sub ? h('div', { className: 'pv-hero-sub' }, sub) : null,
+      icon ? h('div', { className: 'pv-hero-row' }, h('span', { className: `pic${lk ? ' lk' : ''}` }, h('img', { src: icon, alt: '' })), h('div', { className: 'min-w-0' }, name)) : name,
       children));
 }
 

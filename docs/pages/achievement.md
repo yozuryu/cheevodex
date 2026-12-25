@@ -50,4 +50,4 @@ Full-width single-column list at all sizes. No layout shift between mobile and d
 
 ## Preview build
 
-`PvBadge` shows the badge across the page with when you got it under it, then the name, the points and the RetroPoints for each point, and where it stands in the set (`PvRank`). Latest unlocks, comments and the changelog use the kit's rows.
+`PvBadge` is the picture column: the game's screenshot with the badge (128px, blue until earned), the name and the game over it, when you got it, then the description. Beside it from lg, below it on phones: the points and the RetroPoints for each point, and where it stands in the set (`PvRank`). Latest unlocks, comments and the changelog use the kit's rows.

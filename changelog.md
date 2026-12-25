@@ -49,6 +49,9 @@
 - **Try the next design early.** Menu has a new **Preview build** switch, off unless you turn it on. It shows a bolder Cheevodex: your game's own screen across the top, progress as a block that fills with colour, a set as a board of all its badges, your dex as a wall of games that colour in as you play, consoles as tiles, and friends' unlocks as boards of badges. Search shows the games you were playing before you type, and your progress on every result; Compare puts your two faces side by side, with one bar per game split between you; Activity is a wall of your whole year, and Stats fills its numbers in like everything else. On a computer the navigation moves to a rail on the left, and Search and the menu slide out of it. Nothing is taken away (the lists, filters and Compare are one tap from each board), and switching it off brings today's app straight back
 - **The preview now covers every page.** Recent, Progress, Backlog, Profile, every tab of a game, Professor Oak, Social, consoles, this changelog and the login screen all have the new design, and so do loading, empty and error screens. Clear lines separate the sections, days and rows, and the Dex has a new icon
 - **Swiping between tabs works on every preview page,** Now included
+- **Calmer pictures in the preview.** Only a game's own screenshot is shown large. An achievement's badge and your profile picture sit beside the name at a normal size, a computer screen gives the picture less room and the page more, and screenshots in rows have the game's icon and name under them
+- **Subsets and tags are always named in the preview.** A Subset, Homebrew, Hack or Prototype label sits by the game's name in every list, tile, header and search result
+- **Latest unlocks tells you what you unlocked.** On Now it is grouped by game, with each achievement's name, description, points and date, instead of a wall of badges
 
 ### Polish
 

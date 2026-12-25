@@ -10,7 +10,7 @@ import {
 import { words, withIni, makeSearcher } from '../assets/match.js';
 import { Topbar, Footer, ErrorState } from '../assets/ui.js';
 import { TabBar } from '../assets/tabs.js';
-import { PREVIEW, PvField, PvRow, PvWait, PvNone } from '../assets/preview.js';
+import { PREVIEW, pvSub, PvField, PvRow, PvWait, PvNone } from '../assets/preview.js';
 
 // ── Consoles: every console and its games, and one search over all of them ──────────────────────────────
 // The catalog is what this device has saved (IDB `games` / `consoles`); a console's list loads on demand,
@@ -124,7 +124,7 @@ function GameRow({ g, consoleName, comp }) {
   const mastered = played && comp.maxPossible > 0 && comp.numAwarded >= comp.maxPossible;
   if (PREVIEW) {
     const t = parseTitle(g.title);
-    return <PvRow href={`../game/?id=${g.id}`} img={g.imageIcon ? getMediaUrl(g.imageIcon) : null} dim={!played} title={t.baseTitle} sub={[t.isSubset && t.subsetName, consoleName, ...t.tags].filter(Boolean).join(', ') || null}
+    return <PvRow href={`../game/?id=${g.id}`} img={g.imageIcon ? getMediaUrl(g.imageIcon) : null} dim={!played} title={t.baseTitle} sub={pvSub(t, consoleName)}
       line={g.numAchievements > 0 ? `${played ? `${comp.numAwarded} of ${comp.maxPossible}` : `${g.numAchievements} achievements`}, ${n0(g.points || 0)} points` : 'No achievements'}
       n={played ? Math.floor(pct) : null} unit="%" p={pct} tone={mastered ? 'mas' : ''} />;
   }

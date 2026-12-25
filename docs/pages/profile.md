@@ -278,3 +278,7 @@ See **Header** above: identity block and numbers stack on phones (`.phead-in` co
 ## Preview build
 
 Home (`?tab=home`, the default) is Now · Activity · Stats · Profile; the Dex is Yours · Recent · Progress · Backlog · All consoles. Both tab groups swipe on phones; on Now the art above the tabs slides with the page. A drag that starts on a row that scrolls sideways scrolls that row. Recent opens on the games played in 30 days, Progress on the games started, Backlog on its size, the games closest to done and then a volume per console; Recent and Progress switch between rows and screenshots (`PvGames`).
+
+Profile (`PvProfile`) starts with a plain header (your picture at 96px, name, bio), your rank, points and the dex counts, which stay in the left column from lg; then last played, latest unlock, awards and numbers.
+
+Now's Latest unlocks is `PvLatest`: the last three games you unlocked something in, each as its game row, its newest unlocks written out (three, then two) and one line of small earlier badges with their count. It ends in a button to Activity.

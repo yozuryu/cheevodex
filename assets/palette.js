@@ -11,7 +11,7 @@ import { getCredentials, getLocalSearchData } from '../profile/utils/ra-api.js';
 import { MEDIA_URL } from '../profile/utils/constants.js';
 import { getMediaUrl, parseTitle } from '../profile/utils/helpers.js';
 import { words, match, prepare, withIni, makeSearcher } from './match.js';
-import { PREVIEW, PvField, pctOf } from './preview.js';
+import { PREVIEW, PvMarks, pvSub, PvField, pctOf } from './preview.js';
 
 const h = React.createElement;
 const { useState, useEffect, useMemo, useRef } = React;
@@ -173,13 +173,14 @@ const pvTile = g => {
   return h('span', { key: 'i', className: 'cpl-art', style: { '--p': `${p}%` } },
     src && h('img', { key: 'u', className: 'un', src, alt: '', loading: 'lazy' }), src && p > 0 && h('img', { key: 'c', className: 'up', src, alt: '', loading: 'lazy' }));
 };
+const gameSub = g => pvSub({ isSubset: g.isSubset, subsetName: g.subset, tags: g.tags }, g.consoleName);
 function PvGameRow({ g }) {
   const done = pvDone(g);
   return [
     pvTile(g),
     h('span', { key: 'm', className: 'cpl-main' },
       h('span', { className: 'cpl-t' }, g.base),
-      h('span', { className: 'cpl-s' }, h('span', { className: 'truncate' }, [g.subset, g.consoleName].filter(Boolean).join(', ')))),
+      h('span', { className: 'cpl-s' }, h('span', { className: 'truncate' }, gameSub(g)))),
     h('span', { key: 'e', className: 'cpl-e' },
       g.yours && g.total ? [h('b', { key: 'p', className: done === 'Mastered' ? 'mas' : '' }, pctOf(g.got || 0, g.total), h('i', null, '%')), h('small', { key: 's' }, done || `${g.got || 0} of ${g.total}`)]
         : g.want ? h('small', null, 'In your backlog')
@@ -246,7 +247,7 @@ function Preview({ item, data }) {
     const g = item.g, r = ringOf(g), friends = data.playedBy.get(g.id) || [];
     const played = friends.length > 0 && h('div', { className: 'cpl-pv-fr' }, ...friends.slice(0, 3).flatMap((u, i) => [i ? (i === friends.slice(0, 3).length - 1 ? ' and ' : ', ') : '', h('b', { key: u }, u)]),
       friends.length > 3 ? ` and ${friends.length - 3} more` : '', ' played it lately');
-    if (PREVIEW) return pvPane(item.key, { img: (g.art || g.icon) && getMediaUrl(g.art || g.icon), cls: g.yours ? '' : 'un', title: g.base, sub: [g.subset, g.consoleName].filter(Boolean).join(', '),
+    if (PREVIEW) return pvPane(item.key, { img: (g.art || g.icon) && getMediaUrl(g.art || g.icon), cls: `${g.yours ? '' : 'un'} ${g.art ? '' : 'ic'}`, title: g.base, sub: gameSub(g),
       block: g.yours && g.total ? h(PvField, { got: g.got || 0, total: g.total, line2: pvDone(g) || (g.last ? `Last played ${fmtDay(g.last)}` : null) })
         : h('div', { className: 'pv-stat' }, g.total ? `${g.total} achievements` : 'Not played yet', g.want && h('span', null, 'In your backlog')),
       more: played, go: gameHref(g), goLabel: 'Open game', ra: `game/${g.id}` });
@@ -271,9 +272,9 @@ function Preview({ item, data }) {
   }
   if (item.kind === 'player') {
     const p = item.p;
-    if (PREVIEW) return pvPane(item.key, { img: p.pic ? getMediaUrl(p.pic) : `${MEDIA_URL}/UserPic/${p.user}.png`, title: p.user, sub: p.me ? 'You' : p.mutual ? 'You follow each other' : p.following ? 'You follow them' : 'Follows you',
+    if (PREVIEW) return pvPane(item.key, { img: p.pic ? getMediaUrl(p.pic) : `${MEDIA_URL}/UserPic/${p.user}.png`, cls: 'ic', title: p.user, sub: p.me ? 'You' : p.mutual ? 'You follow each other' : p.following ? 'You follow them' : 'Follows you',
       block: p.points != null && h('div', { className: 'pv-stat' }, `${p.points.toLocaleString()} points`),
-      more: p.last?.gameTitle && h('div', { className: 'cpl-pv-fr' }, 'Last played ', h('b', null, parseTitle(p.last.gameTitle).baseTitle)), go: playerHref(p), goLabel: 'Open profile', ra: `user/${encodeURIComponent(p.user)}` });
+      more: p.last?.gameTitle && h('div', { className: 'cpl-pv-fr' }, 'Last played ', h('b', null, parseTitle(p.last.gameTitle).baseTitle), ' ', h(PvMarks, { g: parseTitle(p.last.gameTitle) })), go: playerHref(p), goLabel: 'Open profile', ra: `user/${encodeURIComponent(p.user)}` });
     return h('div', { className: 'cpl-pv anim-fade', key: item.key },
       h('div', { className: 'cpl-pv-in', style: { paddingTop: 22 } },
         h('img', { className: 'cpl-pv-ic round', src: p.pic ? getMediaUrl(p.pic) : `${MEDIA_URL}/UserPic/${p.user}.png`, alt: '' }),
@@ -530,7 +531,8 @@ function Palette({ onClose, closing }) {
           const p = pctOf(g.got || 0, g.total), src = g.icon && getMediaUrl(g.icon), done = pvDone(g);
           return pick({ kind: 'game', key: `j-${g.id}`, g }, `${i ? '' : 'big'} ${done === 'Mastered' ? 'mas' : ''}`, [
             src && h('img', { key: 'u', className: 'un', src, alt: '' }), src && p > 0 && h('img', { key: 'c', className: 'up', src, alt: '' }),
-            !i && h('span', { key: 't', className: 'cap' }, g.base, h('span', null, done || (g.total ? `${g.got || 0} of ${g.total}, ${p}%` : g.consoleName)))],
+            h('span', { key: 'k', className: 'mk' }, h(PvMarks, { g })),
+            !i && h('span', { key: 't', className: 'cap' }, g.base, g.subset && h('span', { className: 'ss' }, g.subset), h('span', null, done || (g.total ? `${g.got || 0} of ${g.total}, ${p}%` : g.consoleName)))],
             { props: { style: { '--p': `${p}%` }, title: g.title, 'aria-label': `${g.title}, ${done || `${p}%`}` } });
         }))),
     (recent.length > 0 || undo) && h('section', { className: 'cpl-sec s-rec' }, h('div', { className: 'cpl-label' }, h('span', null, 'Found before'),

@@ -10,7 +10,7 @@ import { getCredentials, clearCredentials, getGameInfoAndUserProgress, getGameHa
 import { Topbar, Footer, ErrorState, BackLink } from '../assets/ui.js';
 import { TabBar, useSwipeTabs } from '../assets/tabs.js';
 import { ArtBg } from '../assets/sheet.js';
-import { PREVIEW, PvHero, PvField, PvDock, PvSkeleton, PvHead, PvRow, PvComments, PvWait, PvNone } from '../assets/preview.js';
+import { PREVIEW, PvMarks, PvHero, PvField, PvDock, PvSkeleton, PvHead, PvRow, PvComments, PvWait, PvNone } from '../assets/preview.js';
 import { POC_GAMES, findPocSubset, buildPocCheckpoints, checkPocTargets } from './utils/poc.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -299,10 +299,11 @@ function PocCheckpointBody({ cp, reference, version }) {
 function PvGameHeader({ game, parentGame, parsed, title, award, inDev, got, total, playtime }) {
   const real = img => img && !img.includes('000002') ? getMediaUrl(img) : null;
   const year = (game.released || '').match(/\d{4}/)?.[0];
+  const art = [game.imageIngame, game.imageTitle, parentGame?.imageIngame, parentGame?.imageTitle].map(real);
   return (
     <header className="pv-left">
       <PvHero title={title}
-        art={[game.imageIngame, game.imageTitle, parentGame?.imageIngame, parentGame?.imageTitle, game.imageIcon].map(real)}
+        art={art} icon={art.some(Boolean) ? null : real(game.imageIcon)}
         top={<>
           <BackLink href={game.consoleId ? `../console/?id=${game.consoleId}` : '../profile/'} />
           <a href={`${SITE_URL}/game/${game.id}`} target="_blank" rel="noreferrer" className="end" aria-label="View on RetroAchievements">RA<ExternalLink size={13} /></a>
@@ -312,7 +313,7 @@ function PvGameHeader({ game, parentGame, parsed, title, award, inDev, got, tota
           <a href={`../console/?id=${game.consoleId}`}>{game.consoleName}{year ? `, ${year}` : ''}</a>
           {award && <span className="gh-tag" style={{ '--c': award.color }}><award.Icon size={10} />{award.label}</span>}
           {inDev && <span className="gh-tag" style={{ '--c': 'var(--gold)' }}>In dev</span>}
-          {parsed?.tags?.map(t => <span key={t} className="gh-tag" style={{ '--c': 'var(--ink-2)' }}>{t}</span>)}
+          <PvMarks g={{ tags: parsed?.tags }} />
         </>} />
       {total > 0 && <PvField got={got} total={total} line2={playtime ? `${playtime} played` : `${game.numDistinctPlayersCasual.toLocaleString()} players`} />}
     </header>

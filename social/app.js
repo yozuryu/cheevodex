@@ -15,7 +15,7 @@ import { TabBar, useSwipeTabs, scrollToTabs } from '../assets/tabs.js';
 import { useSheet } from '../assets/sheet.js';
 import { DayHead, UnlockRow, FriendsSkeleton } from '../assets/activity-ui.js';
 import { fmtClock } from '../assets/time.js';
-import { PREVIEW, PvHead, PvRow, PvWait, PvNone } from '../assets/preview.js';
+import { PREVIEW, PvMarks, pvSub, PvHead, PvRow, PvWait, PvNone } from '../assets/preview.js';
 
 // ── Social: your friends' unlocks and the people you follow / who follow you ──────────────────────
 // Its own page (was the profile's Social tab and the Activity tab's Friends view). One header (title, counts,
@@ -50,6 +50,7 @@ const timeAgo = (ts) => {
 
 const renderTildeTags = (tags) => {
   if (!tags || tags.length === 0) return null;
+  if (PREVIEW) return <PvMarks g={{ tags }} />;
   return tags.map(tag => {
     const style = TILDE_TAG_COLORS[tag] || TILDE_TAG_COLORS['Prototype'];
     return (
@@ -227,7 +228,7 @@ const CompareModal = ({ otherUser, myGames, compareData, loading, error, onRetry
 
   // Preview build: one game, its tile and a bar split down the middle, yours growing left from the centre and theirs right
   const pvRow = g => {
-    const { baseTitle, subsetName, isSubset } = parseTitle(g.title);
+    const p = parseTitle(g.title);
     const done = k => k === 'mastered' || k === 'completed';
     const pct = v => `${Math.round(v)}%`;
     const half = (v, kind, lead) => <i className={lead ? 'lead' : ''}><u className={done(kind) ? 'mas' : ''} style={{ width: `${v}%` }} /></i>;
@@ -237,8 +238,8 @@ const CompareModal = ({ otherUser, myGames, compareData, loading, error, onRetry
         aria-label={`${g.title}: you ${g.numAwarded} of ${g.maxPossible}, ${otherUser} ${g.them.numAwarded} of ${g.them.maxPossible}`}>
         <img src={getMediaUrl(g.imageIcon)} alt="" loading="lazy" onError={e => { e.currentTarget.style.opacity = '0.3'; }} />
         <span className="min-w-0">
-          <b className="t">{baseTitle}</b>
-          <span className="s">{[isSubset && subsetName, g.consoleName, soft.length && `${soft.join(' and ')} in softcore`].filter(Boolean).join(', ')}</span>
+          <b className="t">{p.baseTitle}</b>
+          <span className="s">{pvSub(p, g.consoleName, soft.length && `${soft.join(' and ')} in softcore`)}</span>
           <span className="b">
             <b className={g.myPct >= g.theirPct ? 'lead' : ''}>{pct(g.myPct)}</b>
             <span>{half(g.myPct, g.highestAwardKind, g.myPct > g.theirPct)}{half(g.theirPct, g.them.highestAwardKind, g.theirPct > g.myPct)}</span>
@@ -406,7 +407,7 @@ const SocialUserRow = ({ user, isMutual, mutualText, onCompare, cachedProfile })
     return (
       <PvRow className="pv-pr" img={userPic ? getMediaUrl(userPic) : `${MEDIA_URL}/UserPic/${user.user}.png`}
         title={<a href={`../profile/?u=${user.user}`}>{user.user}</a>}
-        sub={p ? <><a href={`../game/?id=${lastPlayed.gameId}`} className={isRecentlyActive ? 'text-online' : 'text-accent'}>{(p.isSubset && p.subsetName) || p.baseTitle}</a>, {timeAgo(lastPlayed.lastPlayedTs)}</>
+        sub={p ? <><a href={`../game/?id=${lastPlayed.gameId}`} className={isRecentlyActive ? 'text-online' : 'text-accent'}><PvMarks g={p} />{p.baseTitle}</a>, {timeAgo(lastPlayed.lastPlayedTs)}</>
           : rawLastPlayed?.lastPlayedTs ? `Last played ${timeAgo(rawLastPlayed.lastPlayedTs)}` : null}
         line={[displayPoints != null && `${displayPoints.toLocaleString()} points${isSoftcore ? ' in softcore' : ''}`, isMutual && mutualText].filter(Boolean).join(', ')}
         end={<button type="button" onClick={() => onCompare(user.user)} aria-label={`Compare with ${user.user}`}><ArrowLeftRight size={18} />Compare</button>} />

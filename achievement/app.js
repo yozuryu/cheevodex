@@ -7,7 +7,7 @@ import { getCredentials, clearCredentials, getAchievementUnlocks, getGameInfoAnd
 import { Topbar, Footer, ErrorState, BackLink } from '../assets/ui.js';
 import { TabBar } from '../assets/tabs.js';
 import { ArtBg } from '../assets/sheet.js';
-import { PREVIEW, PvSkeleton, PvRow, PvComments, PvWait, PvNone } from '../assets/preview.js';
+import { PREVIEW, PvMarks, PvHero, PvSkeleton, PvRow, PvComments, PvWait, PvNone } from '../assets/preview.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -24,21 +24,19 @@ function handleAuthError() {
   window.location.replace('../');
 }
 
-// ── Preview build: the badge blown up, how it ranks in its set, its neighbours ────
+// ── Preview build: the badge over the game's screen, how it ranks in its set, its neighbours ────
 
 const pvOrdinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
-function PvBadge({ src, userAch, known, back, gameHref, gameName }) {
+function PvBadge({ src, art, title, userAch, known, back, gameHref, game, children }) {
   const hc = !!userAch?.dateEarnedHardcore, got = !!userAch?.dateEarned;
   return (
     <div className="pv-left">
-      <div className={`pv-blow ${known && !got ? 'lk' : ''}`}>
-        <img src={src} alt="" />
-        <div className="crumb"><BackLink href={back} />{gameName && <a href={gameHref} className="truncate">{gameName}</a>}</div>
-      </div>
+      <PvHero art={[art]} icon={src} lk={known && !got} title={title} top={<BackLink href={back} />} sub={game && <a href={gameHref}><PvMarks g={game} />{[game.baseTitle, game.isSubset && game.subsetName].filter(Boolean).join(', ')}</a>} />
       {known && <div className={`pv-stat ${hc ? 'hc' : got ? 'sc' : ''}`}>
         {got ? <>Unlocked{hc ? '' : ' in softcore'}<span>{formatDate(userAch.dateEarned)}</span></> : 'Not unlocked yet'}
       </div>}
+      {children}
     </div>
   );
 }
@@ -185,7 +183,8 @@ function AchievementApp() {
   const userComments    = comments ? comments.filter(c => c.user !== 'Server') : [];
   const changelogEntries = comments ? comments.filter(c => c.user === 'Server') : [];
   const gameId      = achData?.game?.id;
-  const gameName    = achData?.game?.title ? parseTitle(achData.game.title).baseTitle : null;
+  const gameParts   = achData?.game?.title ? parseTitle(achData.game.title) : null;
+  const gameName    = gameParts?.baseTitle ?? null;
   const consoleId   = achData?.console?.id   || achData?.achievement?.consoleId || null;
   const consoleName = achData?.console?.title || userGame?.consoleName || null;
 
@@ -296,12 +295,10 @@ function AchievementApp() {
         { label: ach?.title || 'Achievement' },
       ]} />
 
-      <main className={`flex-1 flex flex-col min-w-0 ${PREVIEW ? 'pv-split' : ''}`}>
-      {PREVIEW && <PvBadge src={badgeSrc} userAch={userAch} known={!!userGame} back={gameId ? `../game/?id=${gameId}` : '../profile/'} gameHref={`../game/?id=${gameId}`} gameName={gameName} />}
+      <main className={`flex-1 flex flex-col min-w-0 ${PREVIEW ? 'pv-split ach' : ''}`}>
       {PREVIEW && (
-        <div className="min-w-0">
+        <PvBadge src={badgeSrc} art={heroBg && getMediaUrl(heroBg)} title={ach?.title} userAch={userAch} known={!!userGame} back={gameId ? `../game/?id=${gameId}` : '../profile/'} gameHref={`../game/?id=${gameId}`} game={gameParts}>
           <div className="pv-at">
-            <h1>{ach?.title}</h1>
             <p>{ach?.description}</p>
             <p className="by">
               {typeConf && <span className={ach.type === 'missable' ? 'text-warn' : 'text-ink'}>{ach.type === 'missable' ? 'Missable' : ach.type === 'win_condition' ? 'Beats the game' : 'Part of the story'}. </span>}
@@ -309,6 +306,10 @@ function AchievementApp() {
               {achId && <a href={`${SITE_URL}/achievement/${achId}`} target="_blank" rel="noreferrer" aria-label="View on RetroAchievements">RA<ExternalLink size={13} /></a>}
             </p>
           </div>
+        </PvBadge>
+      )}
+      {PREVIEW && (
+        <div className="min-w-0">
           <div className="pv-nums t two">
             <div><b className="text-gold">{ach?.points}</b><span>{ach?.points === 1 ? 'point' : 'points'}</span></div>
             {ratio > 1 && <div title="RetroPoints ratio: how much rarer than its points"><b>×{ratio.toFixed(1)}</b><span>RetroPoints for each point</span></div>}

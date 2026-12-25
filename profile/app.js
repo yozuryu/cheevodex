@@ -13,7 +13,7 @@ import { Topbar, Footer, ErrorState, ErrorNotice } from '../assets/ui.js';
 import { useSheet, ArtBg } from '../assets/sheet.js';
 import { TabBar, useSwipeTabs, scrollToTabs } from '../assets/tabs.js';
 import { useGameView, shortAgo } from '../assets/game-view.js';
-import { PREVIEW, PvHero, PvField, PvDock, PvSkeleton, PvHead, PvRow, PvWait, PvNone, pctOf } from '../assets/preview.js';
+import { PREVIEW, PvMarks, pvSub, PvHero, PvField, PvDock, PvSkeleton, PvHead, PvRow, PvWait, PvNone, pctOf } from '../assets/preview.js';
 import { CompletionsPanel } from '../assets/completions.js';
 import { ActivitySummary, useSummaryOpen, computeStreak, yearOf, DayHead, UnlockRow, ActivitySkeleton } from '../assets/activity-ui.js';
 import { dayKey, addDays, fmtClock, fmtDayKey, TZ } from '../assets/time.js';
@@ -55,6 +55,7 @@ const timeAgo = (ts) => {
 
 const renderTildeTags = (tags) => {
   if (!tags || tags.length === 0) return null;
+  if (PREVIEW) return <PvMarks g={{ tags }} />;
   return tags.map(tag => {
     const style = TILDE_TAG_COLORS[tag] || TILDE_TAG_COLORS['Prototype'];
     return (
@@ -184,17 +185,20 @@ const PvGameRow = ({ game: g, no }) => {
   const has = g.achievementsTotal > 0, p = has ? pctOf(g.achievementsUnlocked, g.achievementsTotal) : null, ago = shortAgo(raDateMs(g.lastPlayedStr));
   return (
     <PvRow href={`../game/?id=${g.id}${compareParam}`} title={g.baseTitle || g.title} img={g.icon} dim={!g.achievementsUnlocked} n={p} unit="%" p={p} tone={g.isMastered ? 'mas' : g.isBeaten ? 'beat' : ''}
-      sub={[g.isSubset && g.subsetName, g.console, ...(g.tags || [])].filter(Boolean).join(', ')}
+      sub={pvSub(g, g.console)}
       line={<>{g.isMastered ? <span className="text-gold">Mastered, </span> : g.isBeaten && <span className="text-silver">Beaten, </span>}
         {[has ? `${g.achievementsUnlocked} of ${g.achievementsTotal}` : 'No achievements', g.achievementsUnlocked > 0 && g.hardcore === false && 'softcore', no ? `No. ${g.id}` : ago && `${ago} ago`].filter(Boolean).join(', ')}</>} />
   );
 };
+// The top of the screenshot (a DS game's upper screen), then its icon and name under it. No screenshot: the icon at its own size
 const PvShot = ({ game: g }) => {
   const p = g.achievementsTotal > 0 ? pctOf(g.achievementsUnlocked, g.achievementsTotal) : null, tone = g.isMastered ? 'mas' : g.isBeaten ? 'beat' : '';
+  const hide = e => { e.currentTarget.style.visibility = 'hidden'; };
   return (
-    <a href={`../game/?id=${g.id}${compareParam}`} title={g.title}>
-      <img src={g.background || g.icon} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
-      <span className="cap"><b>{g.baseTitle || g.title}</b><span>{p == null ? 'No achievements' : `${g.isMastered ? 'Mastered' : g.isBeaten ? `Beaten, ${p}%` : `${p}%`}`}</span></span>
+    <a href={`../game/?id=${g.id}${compareParam}`} title={g.title} className="pv-shot">
+      <span className={`scr ${g.background ? '' : 'ic'}`}><img src={g.background || g.icon} alt="" loading="lazy" onError={hide} /></span>
+      <span className="cap">{g.background && <img src={g.icon} alt="" loading="lazy" onError={hide} />}
+        <span><b>{g.baseTitle || g.title}</b>{(g.isSubset || g.tags?.length > 0) && <span>{pvSub(g)}</span>}<span>{p == null ? 'No achievements' : `${g.isMastered ? 'Mastered' : g.isBeaten ? `Beaten, ${p}%` : `${p}%`}`}</span></span></span>
       {p > 0 && <u className={tone} style={{ width: `${p}%` }} />}
     </a>
   );
@@ -314,7 +318,8 @@ const PvDex = ({ games, shown, counts, filter, onFilter, search, setSearch, cons
         onClick={() => { if (g.id === pick) window.location.assign(href(g)); else setPick(g.id); }}>
         <img className="un" src={g.icon} alt="" loading="lazy" />
         {p > 0 && <img className="up" src={g.icon} alt="" loading="lazy" />}
-        {big && <span className="cap">{name(g)}<span>{g.isMastered ? 'Mastered' : `Beaten, ${p}%`}</span></span>}
+        <span className="mk"><PvMarks g={g} /></span>
+        {big && <span className="cap">{name(g)}{g.isSubset && g.subsetName && <span className="ss">{g.subsetName}</span>}<span>{g.isMastered ? 'Mastered' : `Beaten, ${p}%`}</span></span>}
       </button>
     );
   };
@@ -367,7 +372,7 @@ const PvDex = ({ games, shown, counts, filter, onFilter, search, setSearch, cons
         : volumes ? volumes.map(v => <section key={v.name}><h2 className="pv-h">{v.name}<span>{v.games.length}</span></h2>{grid(v.games)}</section>)
         : grid(shown)}
       {wall && sel && (
-        <PvDock href={href(sel)} img={sel.icon} title={name(sel)} text={[sel.isSubset && sel.subsetName, sel.console].filter(Boolean).join(', ')}
+        <PvDock href={href(sel)} img={sel.icon} title={name(sel)} text={pvSub(sel, sel.console)}
           p={sel.achievementsTotal > 0 ? pctOf(sel.achievementsUnlocked, sel.achievementsTotal) : null}
           meta={sel.achievementsTotal > 0 ? `${sel.achievementsUnlocked} of ${sel.achievementsTotal}` : 'No achievements yet'} />
       )}
@@ -375,8 +380,33 @@ const PvDex = ({ games, shown, counts, filter, onFilter, search, setSearch, cons
   );
 };
 
+// The newest unlocks, by game: the last three games you unlocked something in, each with its progress, its newest unlocks
+// written out (three for the first game, two for the others) and a line with the earlier ones, small
+const PvLatest = ({ list, games, total, onAll }) => {
+  const byGame = new Map();
+  for (const a of list) byGame.has(a.gameId) ? byGame.get(a.gameId).push(a) : byGame.set(a.gameId, [a]);
+  return <>
+    {[...byGame].slice(0, 3).map(([id, achs], i) => {
+      const g = games.find(x => x.id === Number(id)), t = parseTitle(achs[0].gameTitle), n = i ? 2 : 3, rest = achs.slice(n, n + 12), earlier = achs.length - n;
+      return (
+        <section key={id} className="pv-lat" aria-label={achs[0].gameTitle}>
+          {g ? <PvGameRow game={g} /> : <PvRow href={`../game/?id=${id}`} img={getMediaUrl(achs[0].gameIcon)} title={t.baseTitle} sub={pvSub(t, achs[0].consoleName)} />}
+          {achs.slice(0, n).map(a => (
+            <PvRow key={`${a.achievementId}-${a.date}`} small className="ua" href={`../achievement/?id=${a.achievementId}`} img={`${MEDIA_URL}/Badge/${a.badgeName}.png`} title={a.title} sub={a.description}
+              end={<span className="e"><b className={a.hardcoreMode ? 'hc' : ''}>{a.points} {a.points === 1 ? 'pt' : 'pts'}</b>{new Date(raDateMs(a.date)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{!a.hardcoreMode && ', soft'}</span>} />
+          ))}
+          {rest.length > 0 && <div className="more">{rest.map(a => (
+            <a key={`${a.achievementId}-${a.date}`} href={`../achievement/?id=${a.achievementId}`} title={a.title} aria-label={a.title}><img src={`${MEDIA_URL}/Badge/${a.badgeName}.png`} alt="" loading="lazy" /></a>
+          ))}<span>{earlier.toLocaleString()} earlier</span></div>}
+        </section>
+      );
+    })}
+    <button type="button" className="pv-moreb mt-[2px]" onClick={onAll}>See all {total.toLocaleString()} in Activity</button>
+  </>;
+};
+
 // Home: the game being played, the locked achievement most players have, other games to go back to, the latest unlocks
-const PvHome = ({ profile, games, unlocks, unlocksLoading, unlocksError, onRetry, visitor, tabBar, swipeRef, onOverview }) => {
+const PvHome = ({ profile, games, unlocks, unlocksLoading, unlocksError, onRetry, visitor, tabBar, swipeRef, onOverview, onActivity }) => {
   const recent = [...games].sort((a, b) => raDateMs(b.lastPlayedStr) - raDateMs(a.lastPlayedStr));
   const g = games.find(x => x.id === profile.mostRecentGame?.id) || recent[0];
   const next = !visitor && g ? g.achievements.filter(a => !a.isUnlocked).sort((a, b) => b.numAwardedCasual - a.numAwardedCasual)[0] : null;
@@ -387,12 +417,12 @@ const PvHome = ({ profile, games, unlocks, unlocksLoading, unlocksError, onRetry
   return (
     <main ref={swipeRef} className="pv-split home flex-1 min-w-0">
       <div className="pv-left tall">
-        <PvHero title={g ? (g.baseTitle || g.title) : profile.username} art={g ? [g.background, g.icon] : [profile.avatar]}
+        <PvHero title={g ? (g.baseTitle || g.title) : profile.username} art={[g?.background]} icon={g ? !g.background && g.icon : profile.avatar}
           top={<>
             <button type="button" className="pv-me" onClick={onOverview} aria-label={`${profile.username}, profile`}><img src={profile.avatar} alt="" />{profile.username}</button>
             <span className="end text-gold num">{points.toLocaleString()} {softOnly ? 'softcore pts' : 'pts'}</span>
           </>}
-          sub={g ? <><a href={`../game/?id=${g.id}${compareParam}`}>{[g.isSubset && g.subsetName, g.console].filter(Boolean).join(', ')}</a></> : 'No games played yet'} />
+          sub={g ? <><a href={`../game/?id=${g.id}${compareParam}`}>{pvSub(g, g.console)}</a></> : 'No games played yet'} />
         {g && <a href={`../game/?id=${g.id}${compareParam}`} aria-label={`Open ${g.title}`}>
           {g.achievementsTotal > 0
             ? <PvField got={g.achievementsUnlocked} total={g.achievementsTotal} line2={g.playtime !== 'Unknown' ? `${g.playtime} played` : `Played ${g.lastPlayed}`} />
@@ -410,23 +440,15 @@ const PvHome = ({ profile, games, unlocks, unlocksLoading, unlocksError, onRetry
         {others.length > 0 && <>
           <h2 className="pv-h">{visitor ? 'Also playing' : 'Pick it back up'}</h2>
           <div className="pv-reel">
-            {others.map(x => (
-              <a key={x.id} href={`../game/?id=${x.id}${compareParam}`} title={x.title}>
-                <img src={x.background || x.icon} alt="" loading="lazy" /><b>{x.baseTitle || x.title}</b><u style={{ width: `${x.rawProgress}%` }} />
-              </a>
-            ))}
+            {others.map(x => <PvShot key={x.id} game={x} />)}
           </div>
         </>}
         {!visitor && <>
           <h2 className="pv-h">Latest unlocks{latest.length > 0 && !unlocksLoading && !unlocksError && <span>{latest.length.toLocaleString()} in a year</span>}</h2>
           {unlocksError && <div className="px-4 md:px-7 pb-3"><ErrorNotice title={latest.length ? 'Only some of your unlocks loaded.' : "Your unlocks didn't load."} error={unlocksError} onRetry={onRetry} /></div>}
           {latest.length > 0
-            ? <div className="pv-board">{latest.slice(0, 60).map(a => (
-                <a key={`${a.achievementId}-${a.date}`} href={`../achievement/?id=${a.achievementId}`} title={`${a.title} · ${a.gameTitle}`} aria-label={`${a.title}, ${a.gameTitle}`}>
-                  <img src={`${MEDIA_URL}/Badge/${a.badgeName}.png`} alt="" loading="lazy" />
-                </a>
-              ))}</div>
-            : unlocksLoading ? <div className="pv-board">{Array.from({ length: 18 }, (_, i) => <div key={i} className="shimmer pv-sk-cell" />)}</div>
+            ? <PvLatest list={latest} games={games} total={latest.length} onAll={onActivity} />
+            : unlocksLoading ? <PvWait n={5} />
             : !unlocksError && <p className="px-4 md:px-7 text-[14px] text-ink-2">Nothing unlocked in the last year.</p>}
         </>}
       </div>
@@ -460,7 +482,7 @@ const PvProfile = ({ profile, games, unlocks, awards, dex, onPickDex, tabBar, sw
       {tabBar}
       <div ref={swipeRef} className="pv-prof">
         <div className="pv-left">
-          <PvHero art={[profile.avatar]} title={profile.username}
+          <PvHero icon={profile.avatar} title={profile.username}
             top={<>
               <span className={`text-[14px] font-semibold ${now ? 'text-ok' : 'text-ink'}`}>{now ? 'Online now' : `Last active ${profile.lastActivity}`}</span>
               <a className="end" href={`${SITE_URL}/user/${profile.username}`} target="_blank" rel="noreferrer">RetroAchievements<ChevronRight size={16} /></a>
@@ -469,8 +491,6 @@ const PvProfile = ({ profile, games, unlocks, awards, dex, onPickDex, tabBar, sw
           {below == null ? <div className="pv-stat">No site rank yet</div> : (
             <div className={`pv-field ${below < 38 ? 'low' : ''}`} style={{ '--p': `${below}%` }}><div>{rank}</div><div className="lit" aria-hidden="true">{rank}</div></div>
           )}
-        </div>
-        <div className="pv-fill min-w-0 pb-8">
           <div className="pv-dexh">
             <b className={`${points.length > 4 ? 'long' : ''} ${softOnly ? '!text-ink-2' : '!text-gold'}`}>{points}</b>
             <p>{softOnly ? 'softcore points' : 'points'}<br />{profile.totalUnlocked.toLocaleString()} achievements</p>
@@ -480,16 +500,11 @@ const PvProfile = ({ profile, games, unlocks, awards, dex, onPickDex, tabBar, sw
               <button key={key} type="button" className={key} onClick={() => onPickDex(key)} title={`Open the Dex: ${label}`}><b>{n.toLocaleString()}</b><span>{label}</span></button>
             ))}
           </div>
-
+        </div>
+        <div className="pv-fill min-w-0 pb-8">
           <h2 className="pv-h">Last played{g && <span>{g.lastPlayed}</span>}</h2>
           {!g ? <p className="pv-note">No games played yet.</p> : <>
-            <a href={`../game/?id=${g.id}${compareParam}`} className="pv-mv">
-              <img src={g.background || g.icon} alt="" />
-              <span className="min-w-0"><b>{g.baseTitle || g.title}</b><span>{[g.isSubset && g.subsetName, g.console].filter(Boolean).join(', ')}</span>
-                {p != null && <span>{g.achievementsUnlocked} of {g.achievementsTotal}</span>}</span>
-              {p != null && <em className={p >= 100 ? 'text-gold' : ''}>{p}<i>%</i></em>}
-              {p != null && <u aria-hidden="true"><i style={{ width: `${p}%` }} className={p >= 100 ? 'mas' : ''} /></u>}
-            </a>
+            <PvGameRow game={g} />
             {profile.richPresenceMsg && <p className="pv-note" title="Rich presence: what the game reports you're doing">{profile.richPresenceMsg}</p>}
           </>}
 
@@ -501,7 +516,7 @@ const PvProfile = ({ profile, games, unlocks, awards, dex, onPickDex, tabBar, sw
                 <a href={`../achievement/?id=${a.id}`} className="t">{a.title}</a>
                 <p>{a.description}</p>
                 <p className="m">{a.points} {a.points === 1 ? 'point' : 'points'}{ratio > 0 && <span title="RetroPoints for each point: the higher, the rarer">, worth ×{ratio.toFixed(1)}</span>}</p>
-                <a href={`../game/?id=${a.gameId}${compareParam}`} className="g">{[a.baseTitle || a.gameTitle, a.isSubset && a.subsetName].filter(Boolean).join(', ')}</a>
+                <a href={`../game/?id=${a.gameId}${compareParam}`} className="g">{a.baseTitle || a.gameTitle}{(a.isSubset || a.tags?.length > 0) && <span>{pvSub(a)}</span>}</a>
               </div>
             </div>
           )}
@@ -509,7 +524,7 @@ const PvProfile = ({ profile, games, unlocks, awards, dex, onPickDex, tabBar, sw
             <div className="pv-lus">{latest.map(x => (
               <a key={`${x.achievementId}-${x.date}`} href={`../achievement/?id=${x.achievementId}`}>
                 <img src={`${MEDIA_URL}/Badge/${x.badgeName}.png`} alt="" loading="lazy" />
-                <span><b>{x.title}</b><span>{parseTitle(x.gameTitle).baseTitle || x.gameTitle}, {formatTimeAgo(x.date)}</span></span>
+                <span><b>{x.title}</b><span><PvMarks g={parseTitle(x.gameTitle)} />{parseTitle(x.gameTitle).baseTitle || x.gameTitle}, {formatTimeAgo(x.date)}</span></span>
                 <span>{x.points} pts</span>
               </a>
             ))}</div>
@@ -522,11 +537,11 @@ const PvProfile = ({ profile, games, unlocks, awards, dex, onPickDex, tabBar, sw
             </span>)}</h2>
           {done.length === 0 ? <p className="pv-note">No game beaten or mastered yet.</p>
             : list ? shown.map(x => (
-              <a key={x.key} href={x.href} className="pv-mv"><img src={x.cover} alt="" loading="lazy" /><span className="min-w-0"><b>{x.name}</b><span>{x.sub}</span><span className={x.tier === 'gold' ? '!text-gold' : '!text-silver'}>{won(x)}</span></span></a>
+              <a key={x.key} href={x.href} className="pv-mv"><img src={x.cover} alt="" loading="lazy" /><span className="min-w-0"><b>{x.name}</b><span>{pvSub(x.game, x.sub)}</span><span className={x.tier === 'gold' ? '!text-gold' : '!text-silver'}>{won(x)}</span></span></a>
             )) : <div className="pv-wall">{shown.map((x, i) => {
               const big = i === 0 || x.tier === 'gold';
               return <a key={x.key} href={x.href} title={`${x.title}, ${won(x)}`} aria-label={`${x.title}, ${won(x)}`} className={`${big ? 'big' : ''} ${x.tier === 'gold' ? 'mas' : ''}`}>
-                <img src={x.cover} alt="" loading="lazy" />{big && <span className="cap">{x.name}<span>{won(x)}</span></span>}</a>;
+                <img src={x.cover} alt="" loading="lazy" /><span className="mk"><PvMarks g={x.game} /></span>{big && <span className="cap">{x.name}{x.game.isSubset && x.game.subsetName && <span className="ss">{x.game.subsetName}</span>}<span>{won(x)}</span></span>}</a>;
             })}</div>}
           {done.length > 18 && <button type="button" className="pv-moreb" onClick={() => setAll(o => !o)}>{all ? 'Show fewer' : `Show ${done.length - 18} more`}</button>}
           {dex.beaten > 0 && <button type="button" className="pv-moreb mt-[2px]" onClick={() => onPickDex('beaten')}>See all {dex.beaten.toLocaleString()} in the Dex</button>}
@@ -1278,7 +1293,7 @@ const ActivityTab = ({ achievements, refTime, heatmapData, games = [], loadingMo
               return (
                 <a key={m.gameId} href={`../game/?id=${m.gameId}`} className="pv-mv">
                   <img src={getMediaUrl(m.gameIcon)} alt="" loading="lazy" />
-                  <span className="min-w-0"><b>{p.baseTitle}</b><span>{[p.isSubset && p.subsetName, m.consoleName].filter(Boolean).join(', ')}</span>
+                  <span className="min-w-0"><b>{p.baseTitle}</b><span>{pvSub(p, m.consoleName)}</span>
                     {m.total > 0 && <span className="n">{mastered ? 'Mastered' : `${m.before} to ${m.now} of ${m.total}`}</span>}</span>
                   <em className={mastered ? 'text-gold' : ''}>+{m.n}</em>
                   {m.total > 0 && <u aria-hidden="true"><i style={{ width: `${pct(m.now)}%` }} className={mastered ? 'mas' : ''} /><i style={{ width: `${pct(m.before)}%` }} className="was" /></u>}
@@ -2484,6 +2499,7 @@ export default function App() {
       name: a.baseTitle || a.title,
       tags: a.isSubset ? <span className="subset-tag ml-1.5">Subset</span> : renderTildeTags(a.tags),
       title: a.title,
+      game: a,
       at: a.awardedAt,
       sub: a.console,
       cover: a.icon, tile: a.icon, pixel: true,
@@ -2520,7 +2536,7 @@ export default function App() {
       <Topbar crumbs={[{ label: 'Cheevodex' }, { label: isVisitorMode ? targetUser : 'Home' }]} />
       <PvHome profile={PROFILE_DATA} games={ALL_GAMES} unlocks={allLoadedAchievements} visitor={isVisitorMode}
         unlocksLoading={(achievements === null && !achievementsError) || achievementsLoadingMore} unlocksError={achievementsError} onRetry={loadAchievements}
-        onOverview={() => setTab('overview')} swipeRef={tabContentRef}
+        onOverview={() => setTab('overview')} onActivity={() => setTab('activity')} swipeRef={tabContentRef}
         tabBar={<TabBar barRef={tabBarRef} className="px-1 md:px-4" tabs={profileTabs} active="home" onChange={setTab} />} />
       <Footer label="Cheevodex · Home" raHref={`${SITE_URL}/user/${PROFILE_DATA.username}`} />
     </div>
@@ -2920,7 +2936,7 @@ export default function App() {
                 if (PREVIEW) return (
                   <PvRow key={g.id} small className={sub ? 'under' : ''} href={`../game/?id=${g.id}${compareParam}`} img={sub ? null : g.icon} dim={st === 'notstarted' || st === 'noach'}
                     title={sub ? g.subsetName || 'Subset' : g.baseTitle || g.title} p={pct} tone={st === 'mastered' ? 'mas' : isBeat(g) ? 'beat' : ''}
-                    sub={[!sub && g.isSubset && g.subsetName, ...(g.tags || []), st === 'noach' ? 'No achievements yet' : st === 'inprogress' ? `${g.numAwarded} of ${g.achievementsTotal}` : `${g.achievementsTotal} achievements`, `No. ${g.id}`].filter(Boolean).join(', ')}
+                    sub={pvSub(sub ? { isSubset: true, tags: g.tags } : g, st === 'noach' ? 'No achievements yet' : st === 'inprogress' ? `${g.numAwarded} of ${g.achievementsTotal}` : `${g.achievementsTotal} achievements`, `No. ${g.id}`)}
                     {...(st === 'inprogress' ? { n: Math.floor(pct), unit: '%' } : { end: <span className={`e ${st === 'mastered' ? 'text-gold' : ''}`}>{st === 'mastered' ? 'Mastered' : st === 'notstarted' && g.pointsTotal > 0 ? `${g.pointsTotal.toLocaleString()} pts` : ''}</span> })} />
                 );
                 const end = <span className="bline-e">
@@ -2980,7 +2996,8 @@ export default function App() {
                       <div className="pv-wall pv-nx">{started.slice(0, UP_NEXT_MAX).map(g => (
                         <a key={g.id} href={`../game/?id=${g.id}${compareParam}`} title={g.title} style={{ '--p': `${pctOf(g)}%` }}>
                           <img className="un" src={g.icon} alt="" loading="lazy" /><img className="up" src={g.icon} alt="" loading="lazy" />
-                          <span className="cap">{g.baseTitle || g.title}<span>{Math.floor(pctOf(g))}%{isBeat(g) ? ', beaten' : ''}</span></span>
+                          <span className="mk"><PvMarks g={g} /></span>
+                          <span className="cap">{g.baseTitle || g.title}{g.isSubset && g.subsetName && <span className="ss">{g.subsetName}</span>}<span>{Math.floor(pctOf(g))}%{isBeat(g) ? ', beaten' : ''}</span></span>
                         </a>
                       ))}</div>
                     </>}
