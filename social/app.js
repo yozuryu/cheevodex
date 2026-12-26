@@ -15,7 +15,7 @@ import { TabBar, useSwipeTabs, scrollToTabs } from '../assets/tabs.js';
 import { useSheet } from '../assets/sheet.js';
 import { DayHead, UnlockRow, FriendsSkeleton } from '../assets/activity-ui.js';
 import { fmtClock } from '../assets/time.js';
-import { PREVIEW, PvMarks, pvSub, PvHead, PvRow, PvWait, PvNone } from '../assets/preview.js';
+import { PREVIEW, PvMarks, pvSub, PvHead, PvRow, PvRun, PvWait, PvNone } from '../assets/preview.js';
 
 // ── Social: your friends' unlocks and the people you follow / who follow you ──────────────────────
 // Its own page (was the profile's Social tab and the Activity tab's Friends view). One header (title, counts,
@@ -144,26 +144,41 @@ const FriendRun = ({ run, user, unlockRow, runTitle }) => {
   const [open, setOpen] = useState(false);
   const achs = run.achievements;
   const mode = runMode(achs);
-  const pvShown = achs.length === 6 ? 5 : 11;   // preview build: a phone's row of six, its last cell the +N
   return (
     <div className={`frun ${mode} ${open ? 'open' : ''}`}>
       <RunStrip href={`../game/?id=${run.gameId}&compare=${user}`} gameId={run.gameId} gameTitle={run.gameTitle} icon={getMediaUrl(run.gameIcon)}
         consoleName={run.consoleName} achs={achs} mode={mode} runTitle={runTitle} />
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="frun-b"
         aria-label={open ? 'Hide the unlocks' : `Show the ${achs.length} unlocks`}>
-        {achs.slice(0, PREVIEW ? pvShown : 10).map((a, i) => (
+        {achs.slice(0, 10).map((a, i) => (
           <img key={`${a.achievementId}-${i}`} src={`${MEDIA_URL}/Badge/${a.badgeName}.png`} alt="" title={a.title} loading="lazy" className={a.hardcoreMode ? 'hc' : ''} />
         ))}
-        {PREVIEW ? (
-          <span className="frun-end">{achs.length > pvShown && `+${achs.length - pvShown}`}<ChevronDown size={18} className="frun-c" /></span>
-        ) : (<>
-          {achs.length > 7 && <span className="frun-more sm:hidden">+{achs.length - 7}</span>}
-          {achs.length > 10 && <span className="frun-more hidden sm:inline">+{achs.length - 10}</span>}
-          <ChevronDown size={13} className="frun-c" />
-        </>)}
+        {achs.length > 7 && <span className="frun-more sm:hidden">+{achs.length - 7}</span>}
+        {achs.length > 10 && <span className="frun-more hidden sm:inline">+{achs.length - 10}</span>}
+        <ChevronDown size={13} className="frun-c" />
       </button>
       {open && <div className="frun-rows anim-fade">{achs.map(unlockRow)}</div>}
     </div>
+  );
+};
+
+// Preview build: a friend's heading, then their games like everywhere else; past four games, the first three and a button
+const PvPost = ({ post, pic }) => {
+  const [all, setAll] = useState(false);
+  const { username: u, runs } = post, achs = runs.flatMap(r => r.achievements), games = new Set(runs.map(r => r.gameId)).size;
+  const pts = achs.reduce((t, a) => t + (a.points || 0), 0), shown = all || runs.length <= 4 ? runs : runs.slice(0, 3);
+  return (
+    <article className="pv-post" aria-label={u} style={{ '--fc': friendColor(u) }}>
+      <a href={`../profile/?u=${u}`} className="h">
+        <img src={pic} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
+        <span className="min-w-0"><b>{u}</b><span>{achs.length} unlock{achs.length !== 1 ? 's' : ''}{games > 1 && ` in ${games} games`}, {pts} point{pts !== 1 ? 's' : ''}</span></span>
+        <ChevronRight size={20} />
+      </a>
+      <div className="g">
+      {shown.map(r => <PvRun key={`${r.gameId}-${r.latestDate}`} href={`../game/?id=${r.gameId}&compare=${u}`} gameTitle={r.gameTitle} icon={getMediaUrl(r.gameIcon)} consoleName={r.consoleName} list={r.achievements} show={2} />)}
+      {runs.length > 4 && <button type="button" className="pv-moreb" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer games' : `Show ${runs.length - 3} more from ${u}`}</button>}
+      </div>
+    </article>
   );
 };
 
@@ -727,8 +742,8 @@ const FriendsFeed = ({ friendsActivity, status, onRetry, failedFriends, profileM
                   <DayHead day={day}>
                     <b className="num">{n}</b> unlock{n !== 1 ? 's' : ''}{!friendSel && <>{PREVIEW ? ', ' : ' · '}<b className="num">{people}</b> friend{people !== 1 ? 's' : ''}</>}
                   </DayHead>
-                  <div className="fposts">
-                    {posts.map(post => (
+                  <div className={PREVIEW ? '' : 'fposts'}>
+                    {posts.map(post => PREVIEW ? <PvPost key={`${post.username}-${post.runs[0].latestDate}`} post={post} pic={userPic(post.username)} /> : (
                       <FriendPost key={`${post.username}-${post.runs[0].latestDate}`} post={post} pic={userPic(post.username)} unlockRow={unlockRow} runTitle={runTitle} />
                     ))}
                   </div>

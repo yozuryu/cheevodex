@@ -13,7 +13,7 @@ import { Topbar, Footer, ErrorState, ErrorNotice } from '../assets/ui.js';
 import { useSheet, ArtBg } from '../assets/sheet.js';
 import { TabBar, useSwipeTabs, scrollToTabs } from '../assets/tabs.js';
 import { useGameView, shortAgo } from '../assets/game-view.js';
-import { PREVIEW, PvMarks, pvSub, PvHero, PvField, PvDock, PvSkeleton, PvHead, PvRow, PvWait, PvNone, pctOf } from '../assets/preview.js';
+import { PREVIEW, PvMarks, pvSub, PvHero, PvField, PvDock, PvSkeleton, PvHead, PvRow, PvWait, PvNone, pctOf, PvUnlocks, PvRun } from '../assets/preview.js';
 import { CompletionsPanel } from '../assets/completions.js';
 import { ActivitySummary, useSummaryOpen, computeStreak, yearOf, DayHead, UnlockRow, ActivitySkeleton } from '../assets/activity-ui.js';
 import { dayKey, addDays, fmtClock, fmtDayKey, TZ } from '../assets/time.js';
@@ -387,19 +387,10 @@ const PvLatest = ({ list, games, total, onAll }) => {
   for (const a of list) byGame.has(a.gameId) ? byGame.get(a.gameId).push(a) : byGame.set(a.gameId, [a]);
   return <>
     {[...byGame].slice(0, 3).map(([id, achs], i) => {
-      const g = games.find(x => x.id === Number(id)), t = parseTitle(achs[0].gameTitle), n = i ? 2 : 3, rest = achs.slice(n, n + 12), earlier = achs.length - n;
-      return (
-        <section key={id} className="pv-lat" aria-label={achs[0].gameTitle}>
-          {g ? <PvGameRow game={g} /> : <PvRow href={`../game/?id=${id}`} img={getMediaUrl(achs[0].gameIcon)} title={t.baseTitle} sub={pvSub(t, achs[0].consoleName)} />}
-          {achs.slice(0, n).map(a => (
-            <PvRow key={`${a.achievementId}-${a.date}`} small className="ua" href={`../achievement/?id=${a.achievementId}`} img={`${MEDIA_URL}/Badge/${a.badgeName}.png`} title={a.title} sub={a.description}
-              end={<span className="e"><b className={a.hardcoreMode ? 'hc' : ''}>{a.points} {a.points === 1 ? 'pt' : 'pts'}</b>{new Date(raDateMs(a.date)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{!a.hardcoreMode && ', soft'}</span>} />
-          ))}
-          {rest.length > 0 && <div className="more">{rest.map(a => (
-            <a key={`${a.achievementId}-${a.date}`} href={`../achievement/?id=${a.achievementId}`} title={a.title} aria-label={a.title}><img src={`${MEDIA_URL}/Badge/${a.badgeName}.png`} alt="" loading="lazy" /></a>
-          ))}<span>{earlier.toLocaleString()} earlier</span></div>}
-        </section>
-      );
+      const g = games.find(x => x.id === Number(id)), t = parseTitle(achs[0].gameTitle);
+      return <PvUnlocks key={id} list={achs} show={i ? 2 : 3} links label={achs[0].gameTitle}
+        when={a => new Date(raDateMs(a.date)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+        game={g ? <PvGameRow game={g} /> : <PvRow href={`../game/?id=${id}`} img={getMediaUrl(achs[0].gameIcon)} title={t.baseTitle} sub={pvSub(t, achs[0].consoleName)} />} />;
     })}
     <button type="button" className="pv-moreb mt-[2px]" onClick={onAll}>See all {total.toLocaleString()} in Activity</button>
   </>;
@@ -1055,21 +1046,14 @@ const MyRun = ({ session, unlockRow, runTitle }) => {
   const achs = useMemo(() => [...session.achievements].sort((a, b) => b.date.localeCompare(a.date)), [session]);
   const mode = runMode(achs);
   const folded = achs.length > 5 && !open;
-  // Preview build: a long run is a board of its badges (a row of six on phones, twelve from md); its last cell opens the rows
-  const pvShown = achs.length < 12 ? 5 : 11;
   const shown = folded ? achs.slice(0, 4) : achs;
+  if (PREVIEW) return <PvRun href={`../game/?id=${session.gameId}`} gameTitle={session.gameTitle} icon={session.gameIcon} consoleName={session.consoleName} list={achs} />;
   return (
     <div className={`frun mine ${mode}`}>
       <RunStrip href={`../game/?id=${session.gameId}`} gameId={session.gameId} gameTitle={session.gameTitle} icon={session.gameIcon}
         consoleName={session.consoleName} achs={achs} mode={mode} runTitle={runTitle} />
-      {PREVIEW && achs.length > 5 && (
-        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="frun-b" aria-label={open ? 'Hide the unlocks' : `Show the ${achs.length} unlocks`}>
-          {achs.slice(0, pvShown).map((a, i) => <img key={`${a.achievementId}-${i}`} src={`${MEDIA_URL}/Badge/${a.badgeName}.png`} alt="" title={a.title} loading="lazy" />)}
-          <span className="frun-end">{`+${achs.length - pvShown}`}<ChevronDown size={18} className={open ? 'rotate-180' : ''} /></span>
-        </button>
-      )}
-      {!(PREVIEW && folded) && <div className="frun-rows">{shown.map(unlockRow)}</div>}
-      {achs.length > 5 && !PREVIEW && (
+      <div className="frun-rows">{shown.map(unlockRow)}</div>
+      {achs.length > 5 && (
         <button type="button" className="tmore" onClick={() => setOpen(o => !o)}>
           {open ? 'Show less' : `Show ${achs.length - 4} more`}
           <ChevronDown size={12} className={open ? 'rotate-180' : ''} />
@@ -2537,7 +2521,7 @@ export default function App() {
       <PvHome profile={PROFILE_DATA} games={ALL_GAMES} unlocks={allLoadedAchievements} visitor={isVisitorMode}
         unlocksLoading={(achievements === null && !achievementsError) || achievementsLoadingMore} unlocksError={achievementsError} onRetry={loadAchievements}
         onOverview={() => setTab('overview')} onActivity={() => setTab('activity')} swipeRef={tabContentRef}
-        tabBar={<TabBar barRef={tabBarRef} className="px-1 md:px-4" tabs={profileTabs} active="home" onChange={setTab} />} />
+        tabBar={<TabBar barRef={tabBarRef} className="px-2 md:px-4" tabs={profileTabs} active="home" onChange={setTab} />} />
       <Footer label="Cheevodex · Home" raHref={`${SITE_URL}/user/${PROFILE_DATA.username}`} />
     </div>
   );
@@ -2547,7 +2531,7 @@ export default function App() {
       <Topbar crumbs={[{ label: 'Cheevodex' }, { label: isVisitorMode ? targetUser : 'Profile' }]} />
       <PvProfile profile={PROFILE_DATA} games={ALL_GAMES} unlocks={allLoadedAchievements} awards={awardItems} dex={dex} swipeRef={tabContentRef}
         onPickDex={key => { pickDex(key); window.scrollTo(0, 0); }}
-        tabBar={<TabBar barRef={tabBarRef} className="px-1 md:px-4" tabs={profileTabs} active="overview" onChange={setTab} />} />
+        tabBar={<TabBar barRef={tabBarRef} className="px-2 md:px-4" tabs={profileTabs} active="overview" onChange={setTab} />} />
       <Footer label="Cheevodex · Profile" raHref={`${SITE_URL}/user/${PROFILE_DATA.username}`} />
     </div>
   );

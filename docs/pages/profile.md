@@ -281,4 +281,4 @@ Home (`?tab=home`, the default) is Now · Activity · Stats · Profile; the Dex 
 
 Profile (`PvProfile`) starts with a plain header (your picture at 96px, name, bio), your rank, points and the dex counts, which stay in the left column from lg; then last played, latest unlock, awards and numbers.
 
-Now's Latest unlocks is `PvLatest`: the last three games you unlocked something in, each as its game row, its newest unlocks written out (three, then two) and one line of small earlier badges with their count. It ends in a button to Activity.
+Now's Latest unlocks is `PvLatest`: the last three games you unlocked something in, each as a `PvUnlocks` (`assets/preview.js`): its game row, its newest unlocks written out (three, then two) and one line of small earlier badges with their count. It ends in a button to Activity. Activity's runs (`MyRun`) are `PvRun`: the same rows with +N, the time range and points on the game's row, three unlocks written out and the others behind a line that opens them.

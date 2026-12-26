@@ -2,8 +2,11 @@
 // The switch is localStorage `cheevodex:preview` = "on"; assets/tw-config.js reads it before anything paints, puts
 // `pv` on <html> and loads assets/preview.css. Pages import PREVIEW and pick their layout from it.
 // ES module, plain React.createElement (not transpiled by Babel).
-import { createElement as h } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { createElement as h, useState } from 'react';
+import { ChevronRight, ChevronDown, Trophy, Crown, AlertTriangle } from 'lucide-react';
+import { MEDIA_URL } from '../profile/utils/constants.js';
+import { parseTitle } from '../profile/utils/helpers.js';
+import { fmtClock } from './time.js';
 
 export const PREVIEW = document.documentElement.classList.contains('pv');
 
@@ -72,7 +75,7 @@ export function PvHead({ n, a, b, tone }) {
     h('p', null, a, b ? [h('br', { key: 'br' }), h('span', { key: 'b', className: 'text-ink-2' }, b)] : null));
 }
 
-// One row: a picture from edge to edge, a name, what it is, how it stands; a number in large on the right, and how far
+// One row: a square picture, a name, what it is, how it stands; a number in large on the right, and how far
 // it is as a line along its foot. Props: img, dim (not started: in blue), title, sub, line, n + unit, tone ('mas' | 'beat'),
 // p (0-100, the foot line), small, end (instead of n); href makes it a link, onClick a button
 export function PvRow({ img, dim, title, sub, line, n, unit, tone = '', p, small, end, className = '', ...rest }) {
@@ -81,6 +84,51 @@ export function PvRow({ img, dim, title, sub, line, n, unit, tone = '', p, small
     h('span', { className: 'min-w-0 tx' }, h('b', null, title), sub ? h('span', null, sub) : null, line ? h('span', { className: 'n' }, line) : null),
     end ?? (n != null ? h('em', { className: n === 0 ? 'zero' : tone }, typeof n === 'number' ? n.toLocaleString() : n, unit ? h('i', null, unit) : null) : null),
     p > 0 ? h('u', { 'aria-hidden': true }, h('i', { className: tone, style: { width: `${Math.min(100, p)}%` } })) : null);
+}
+
+// ── Unlocks: Home's Latest unlocks, Activity and Social all draw them with these, so they read the same everywhere ──
+
+const TYPES = {
+  progression: [Trophy, 'text-gold', 'Progression: required to complete the game'],
+  win_condition: [Crown, 'text-hc', 'Win condition: triggers game completion'],
+  missable: [AlertTriangle, 'text-warn', 'Missable'],
+};
+const badgeOf = a => `${MEDIA_URL}/Badge/${a.badgeName}.png`;
+const pts = n => `${n} ${n === 1 ? 'point' : 'points'}`;
+
+// One unlock: badge, name (+ its type), what it asked for; its points (gold in hardcore) over when it was
+function PvUnlock({ a, when }) {
+  const [Icon, tone, label] = TYPES[a.type] ?? [], cut = a.title.lastIndexOf(' ') + 1;   // the mark stays with the last word
+  return h(PvRow, { small: true, className: 'ua', href: `../achievement/?id=${a.achievementId}`, img: badgeOf(a), sub: a.description,
+    title: Icon ? [a.title.slice(0, cut), h('i', { key: 't', className: 'nb' }, a.title.slice(cut), h(Icon, { size: 14, className: `ty ${tone}`, role: 'img', 'aria-label': label }))] : a.title,
+    end: h('span', { className: 'e' }, h('b', { className: a.hardcoreMode ? 'hc' : '' }, `${a.points} ${a.points === 1 ? 'pt' : 'pts'}`), when(a), a.hardcoreMode ? null : ', soft') });
+}
+
+// One game's unlocks: its row (game, an element), the newest `show` written out, the others as small badges on one line.
+// links: that line's badges are links and it stays shut (a year's worth); else it is a button that writes them all out.
+// list: newest first
+export function PvUnlocks({ game, list, show = 3, when, links, label }) {
+  const [open, setOpen] = useState(false);
+  const n = open || (!links && list.length <= show + 1) ? list.length : show;   // never a line for just one
+  const rest = list.slice(n, n + 12), left = list.length - n;
+  const imgs = rest.map((a, i) => {
+    const img = h('img', { key: i, src: badgeOf(a), alt: '', loading: 'lazy' });
+    return links ? h('a', { key: i, href: `../achievement/?id=${a.achievementId}`, title: a.title, 'aria-label': a.title }, img) : img;
+  });
+  return h('section', { className: 'pv-lat', 'aria-label': label },
+    game,
+    list.slice(0, n).map(a => h(PvUnlock, { key: `${a.achievementId}-${a.date}`, a, when })),
+    links ? left > 0 && h('div', { className: 'more' }, imgs, h('span', null, `${left.toLocaleString()} earlier`))
+      : (left > 0 || open) && h('button', { type: 'button', className: 'more', 'aria-expanded': open, onClick: () => setOpen(!open) },
+        imgs, h('span', null, open ? 'Show fewer' : `${left} more`, h(ChevronDown, { size: 16, className: open ? 'rotate-180' : '' }))));
+}
+
+// One sitting in one game (Activity, Social): +N, from when to when and the points, then its unlocks with their times
+export function PvRun({ href, gameTitle, icon, consoleName, list, show }) {
+  const g = parseTitle(gameTitle), t0 = fmtClock(list[list.length - 1].date), t1 = fmtClock(list[0].date);
+  return h(PvUnlocks, { list, show, label: gameTitle, when: a => fmtClock(a.date),
+    game: h(PvRow, { href, img: icon, title: g.baseTitle, sub: pvSub(g, consoleName), n: `+${list.length}`,
+      line: `${t0 === t1 ? t0 : `${t0} to ${t1}`}, ${pts(list.reduce((t, a) => t + (a.points || 0), 0))}` }) });
 }
 
 // What people wrote: face, name, when, words

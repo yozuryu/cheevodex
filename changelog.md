@@ -1,5 +1,19 @@
 # Changelog
 
+## v26.12.26 — One way to read unlocks
+
+### Profile
+
+- **Activity looks like Latest unlocks in the preview.** Both show the game first, then each achievement with its name, description, points and time. A long session shows the newest three, and one tap opens the rest
+- **A game stands out from its achievements.** Its icon is large, and the achievements' badges are smaller and set in under it
+- **Badges no longer touch the lines** between rows, and a subset's console is written in full
+- **Game icons are shown whole in the preview.** A long title used to stretch the icon's box and cut off its sides, here and in every other list
+- **The tabs stay in place** when you move between Now and Activity
+
+### Social
+
+- **Friends' unlocks are easier to follow in the preview.** Each friend is one block: their picture, name and totals on a bar that stays in view while you scroll, and their games set in under it, held together by a line in that friend's colour. Achievements are named instead of shown as a row of badges. When a friend played more than four games, the first three show and a button opens the others
+
 ## v26.12.25 — Easier to read, easier to use
 
 ### RetroAchievements API

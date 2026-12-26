@@ -230,8 +230,8 @@ html.pv { --pv-nav: calc(60px + env(safe-area-inset-bottom, 0px)); --pv-g: 16px;
 .pv .sec-t > svg, .pv .sec-t svg.text-accent { display: none; }
 .pv :is(.bg-box, .bg-box-hi).border { border-top-color: transparent; border-right-color: transparent; border-bottom-color: transparent; border-radius: 0; }
 .pv :is(.bg-box, .bg-box-hi).border:not([class*="border-l-"]) { border-left-color: transparent; }
-.pv :is(.grow, .arow, .drec, .mdex, .frun, .cn-game, .cn-progress, .pocc, .poc-card) { border-radius: 0; }
-.pv :is(.drec, .mdex, .frun, .cn-progress, .pocc, .poc-card) { border-color: transparent; }
+.pv :is(.grow, .arow, .drec, .mdex, .cn-game, .cn-progress, .pocc, .poc-card) { border-radius: 0; }
+.pv :is(.drec, .mdex, .cn-progress, .pocc, .poc-card) { border-color: transparent; }
 .pv .grow { border-top-color: transparent; border-right-color: transparent; border-bottom-color: transparent; }
 .pv .grow-icon { width: 56px; height: 56px; border: 0; border-radius: 0; }
 .pv .grow-title { font-size: 15px; font-weight: 700; }
@@ -303,36 +303,11 @@ html.pv { --pv-nav: calc(60px + env(safe-area-inset-bottom, 0px)); --pv-g: 16px;
 .pv .tday-name { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
 .pv .tday-meta { font-size: 13px; color: var(--ink-2); }
 .pv .soc { max-width: none; }
-.pv .fposts { gap: 22px; padding-left: 0; }
-.pv .fposts::before { content: none; }
-.pv .fpost { display: block; padding: 0; }
-.pv .fpost-av { position: absolute; top: 0; left: 0; width: 48px; height: 48px; padding: 0; border-radius: 0; box-shadow: none; }
-.pv .fpost-av img { border-radius: 0; }
-.pv .fpost-main { gap: 10px; padding: 0; }
-.pv .fpost-h { align-items: center; min-height: 48px; padding-left: 60px; }
-.pv .fpost-name { font-size: 18px; font-weight: 700; letter-spacing: -0.015em; }
-.pv .fpost-time { font-size: 13px; color: var(--ink-2); }
-.pv .fpost-sum { font-size: 13px; color: var(--ink-2); }
-.pv .frun, .pv .frun-h, .pv .frun.mix .frun-h { border: 0; border-image: none; background: none; }
-.pv .frun { margin-inline: -16px; }
-.pv .frun-h { padding: 6px 16px 10px; }
-.pv .frun-icon { width: 40px; height: 40px; border-radius: 0; box-shadow: none; }
-.pv .frun-t { font-size: 15px; font-weight: 700; text-shadow: none; }
-.pv .frun-m { font-size: 12px; }
-.pv .frun-e b { font: 700 18px/1 var(--font); }
-.pv .frun-b { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; padding: 0; }
-.pv .frun-b img { display: block; width: 100%; height: auto; aspect-ratio: 1; border: 0; border-radius: 0; box-shadow: none; }
-.pv .frun-end { display: grid; place-items: center; align-content: center; gap: 2px; aspect-ratio: 1; margin: 0; background: var(--box); color: var(--ink); font: 700 15px/1 var(--font); }
-.pv .frun-b:hover .frun-end { background: var(--box-hover); }
-.pv .frun-end .frun-c { margin: 0; color: var(--ink-2); }
 .pv .srow { gap: 12px; padding: 0 12px 0 0; border-radius: 0; min-height: 64px; }
 .pv .srow .srow-av { width: 64px; height: 64px; border: 0; border-radius: 0; }
 .pv .srow .srow-n { font-size: 16px; font-weight: 700; color: var(--ink); }
 @media (min-width: 768px) {
   .pv .fstrip { margin-inline: 0; }
-  .pv .frun { margin-inline: 0; }
-  .pv .frun-h { padding-inline: 0; }
-  .pv .frun-b { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .pv .soc aside { top: 16px; }
 }
 
@@ -508,22 +483,9 @@ html.pv { --pv-nav: calc(60px + env(safe-area-inset-bottom, 0px)); --pv-g: 16px;
 .pv-mv u { position: absolute; inset: auto 0 0 80px; height: 5px; background: var(--field); } .pv-mv u i { position: absolute; inset: 0 auto 0 0; background: var(--accent); } .pv-mv u i.mas { background: var(--gold); } .pv-mv u i.was { background: var(--heat-2); }
 .pv-act .pv-h .fchip { font-size: 14px; letter-spacing: 0; height: 36px; }
 .pv :is(.pv-act, .soc) .tday { padding: 10px var(--pv-g); }
-.pv :is(.pv-act, .soc) .frun { margin-inline: 0; }
-.pv :is(.pv-act, .soc) .frun-h { padding: 6px var(--pv-g) 8px; }
-.pv :is(.pv-act, .soc) .frun-e b { font: 400 24px/1 var(--pixel); letter-spacing: -0.06em; } .pv :is(.pv-act, .soc) .frun-e span { font-family: var(--font); font-size: 13px; }
-.pv :is(.pv-act, .soc) .frun-m, .pv :is(.pv-act, .soc) .frun-sub { font-size: 13px; }
-.pv :is(.pv-act, .soc) .frun-b { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.pv :is(.pv-act, .soc) .frun-b img { display: block; }
-.pv :is(.pv-act, .soc) .frun-icon { width: 64px; height: 64px; }
-.pv :is(.pv-act, .soc) .frun-rows > .trow + .trow { border-top: 0; }
-.pv :is(.pv-act, .soc) .trow { gap: 14px; padding: 4px var(--pv-g); }
-.pv :is(.pv-act, .soc) .trow > a > img { width: 64px; height: 64px; border: 0; border-radius: 0; }
-.pv :is(.pv-act, .soc) .trow-title { font-size: 15px; font-weight: 700; } .pv :is(.pv-act, .soc) .trow-sub { font-size: 13px; }
-.pv :is(.pv-act, .soc) .trow-end, .pv :is(.pv-act, .soc) .trow-end em { font-size: 13px; }
 @media (min-width: 768px) {
   .pv-dexh > b.long { font-size: 80px; }
   .pv-heat > div { flex-basis: 16px; } .pv-heat > .wd { display: flex; flex: 0 0 50px; }
-  .pv :is(.pv-act, .soc) .frun-b { grid-template-columns: repeat(12, minmax(0, 1fr)); padding: 0 var(--pv-g); }
   .pv-mets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pv-field.pv-met { height: 148px; } .pv-field.pv-met > div { flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; } .pv-field.pv-met p { text-align: left; }
   .pv-fin { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
@@ -572,13 +534,14 @@ html.pv { --pv-nav: calc(60px + env(safe-area-inset-bottom, 0px)); --pv-g: 16px;
 .pv-dexh > b.mas { color: var(--gold); } .pv-dexh > b.beat { color: var(--silver); }
 a.pv-mv, button.pv-mv { width: 100%; text-align: left; }
 .pv-mv { min-height: 80px; }
-.pv-mv .pic { position: relative; display: block; align-self: stretch; min-height: 80px; overflow: hidden; background: var(--field); }
+/* Icons are square: a taller row leaves room around one, it never crops it */
+.pv-mv .pic { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: var(--field); }
 .pv-mv .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pv-mv .pic.lk { background: var(--unlit); isolation: isolate; } .pv-mv .pic.lk img { filter: grayscale(1) contrast(0.8) brightness(0.95); mix-blend-mode: multiply; }
 .pv-mv .tx { padding-block: 9px; } .pv-mv .n span { display: inline; font-size: inherit; color: inherit; } .pv-mv .n .text-gold { color: var(--gold); } .pv-mv .n .text-silver { color: var(--silver); }
 .pv-mv em.mas { color: var(--gold); } .pv-mv em.beat { color: var(--silver); } .pv-mv em.zero { color: var(--ink-3); }
 .pv-mv u i.beat { background: var(--silver); }
-.pv-mv.s { grid-template-columns: 56px minmax(0, 1fr) auto; min-height: 56px; } .pv-mv.s .pic { min-height: 56px; } .pv-mv.s u { left: 56px; height: 4px; } .pv-mv.s .tx { padding-block: 7px; } .pv-mv.s b { font-size: 15px; } .pv-mv.s em { font-size: 24px; } .pv-mv.s em i { font-size: 14px; }
+.pv-mv.s { grid-template-columns: 56px minmax(0, 1fr) auto; min-height: 56px; } .pv-mv.s u { left: 56px; height: 4px; } .pv-mv.s .tx { padding-block: 7px; } .pv-mv.s b { font-size: 15px; } .pv-mv.s em { font-size: 24px; } .pv-mv.s em i { font-size: 14px; }
 .pv-mv.under { background: var(--field); } .pv-mv.under .pic { background: none; }
 .pv-mv .e { font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--ink-2); } .pv-mv .e.text-gold { color: var(--gold); }
 .pv-mv :is(a, button):focus-visible, .pv-mv:focus-visible { outline-offset: -3px; }
@@ -671,35 +634,43 @@ a.pv-mv, button.pv-mv { width: 100%; text-align: left; }
 .pv-syn + .pv-tools { padding-top: 10px; }
 .pv .soc .fstrip { margin: 0; }
 .pv :is(.pv-act, .soc) .tday { margin-top: 28px; padding: 14px var(--pv-g) 12px; border-top: 2px solid var(--line-2); background: var(--page); }
-.pv :is(.pv-act, .soc) .tday-name { font-size: 24px; letter-spacing: -0.035em; } .pv .tday-meta { font-size: 14px; } .pv .tday-meta b { color: var(--ink); }
+.pv :is(.pv-act, .soc) .tday-name { font-size: 24px; letter-spacing: -0.035em; } .pv .tday-meta { font-size: 14px; } .pv .tday-meta b { color: var(--ink); } .pv .pv-act .tday-name { font-size: 20px; letter-spacing: -0.03em; }
 .pv .pv-act section:first-of-type > .tday { margin-top: 0; border-top: 0; padding-top: 4px; }
-.pv .trow-end .num { font-family: var(--font); }
-.pv .soc .fposts { gap: 14px; } .pv .soc .fpost-main { gap: 0; }
-.pv .soc .fpost-h { min-height: 56px; padding: 0 var(--pv-g) 0 70px; background: var(--box); } .pv .soc .fpost-av { width: 56px; height: 56px; } .pv .soc .fpost-av img { display: block; width: 56px; height: 56px; }
-.pv .soc .fpost-name { color: var(--ink); } .pv .soc .fpost-name:hover { color: var(--accent-hi); } .pv .fpost-time { font-family: var(--font); }
-.pv .soc .frun { margin: 0; } .pv :is(.pv-act, .soc) .frun-h { padding: 12px var(--pv-g) 10px; }
-.pv :is(.pv-act, .soc) .frun + .frun { margin-top: 12px; border-top: 1px solid var(--line-2); }
-.pv .frun-m .dex-no { display: none; } .pv .frun-m .num { font-family: var(--font); font-size: 13px; color: var(--ink-2); } .pv .frun-sub { color: var(--ink-2); }
 /* What a title says beside a game's name: Subset in gold, ~tags~ in blue. On a tile they sit in its corner */
 .pv .subset-tag, .pv-tag { display: inline-block; flex-shrink: 0; margin-right: 6px; padding: 2px 5px; border: 0; border-radius: 0; background: var(--field); font: 600 12px/1.1 var(--font); letter-spacing: 0; text-transform: none; vertical-align: 1px; color: var(--accent-hi); }
 .pv .subset-tag, .pv-tag.sub { background: color-mix(in srgb, var(--gold) 18%, var(--page)); color: var(--gold); }
-.pv .frun-t .subset-tag, .pv .frun-t .pv-tag, .pv .pv-hero-sub > .pv-tag { margin-right: 0; }
+.pv .pv-hero-sub > .pv-tag { margin-right: 0; }
 .pv-wall .mk { position: absolute; z-index: 1; top: 0; left: 0; display: flex; } .pv-wall .mk .pv-tag { margin: 0; padding: 3px 5px; } .pv-wall .mas .mk { top: 3px; left: 3px; }
 .pv-wall .cap .ss, .pv-wall .mas .cap .ss { color: var(--ink); font-weight: 500; }
 .pv .pv-shot .cap span span { line-height: 1.35; }
 .pv-lu .g span { display: block; margin-top: 4px; }
-/* Latest unlocks, by game */
+/* Unlocks by game: Latest unlocks, Activity and Social alike */
 .pv-lat + .pv-lat { margin-top: 14px; border-top: 1px solid var(--line-2); }
-.pv-mv.ua { padding-left: 12px; background: none; } .pv-mv.ua:hover { background: var(--box); } .pv-mv.ua .pic { align-self: center; width: 56px; height: 56px; }
+.pv-lat { --i: 76px; --b: 44px; } .pv-mv.ua { grid-template-columns: var(--b) minmax(0, 1fr) auto; min-height: 0; padding-left: calc(12px + var(--i) - var(--b)); background: none; } .pv-mv.ua:hover { background: var(--box); } .pv-mv.ua .pic { margin-block: 6px; }
+/* A game over its unlocks: a big icon, their small badges set in to end where it ends, so all the text shares one edge */
+.pv-lat > .pv-mv:not(.ua) { grid-template-columns: var(--i) minmax(0, 1fr) auto; padding-left: 12px; } .pv-lat > .pv-mv:not(.ua) .pic { margin-block: 8px; } .pv-lat > .pv-mv:not(.ua) b { -webkit-line-clamp: 3; font-weight: 800; letter-spacing: -0.015em; } .pv-lat .pv-mv.ua b { font-size: 14px; font-weight: 600; } .pv-lat > .pv-mv:not(.ua) u { left: calc(var(--i) + 12px); }
 .pv-mv.ua .tx { padding-block: 9px; } .pv-mv.ua .tx span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
 .pv-mv.ua .e { text-align: right; line-height: 1.4; font-weight: 500; } .pv-mv.ua .e b { display: block; font-size: 14px; color: var(--ink-2); } .pv-mv.ua .e b.hc { color: var(--gold); }
-.pv-lat .more { display: flex; align-items: center; gap: 4px; padding: 10px var(--pv-g) 12px 12px; } .pv-lat .more img { display: block; width: 40px; height: 40px; } .pv-lat .more a:nth-child(n + 7) { display: none; }
+.pv-lat .more { display: flex; align-items: center; gap: 4px; width: 100%; padding: 8px var(--pv-g) 12px calc(12px + var(--i) - var(--b)); text-align: left; } .pv-lat .more img { display: block; width: 32px; height: 32px; } .pv-lat .more > :is(a, img):nth-child(n + 7) { display: none; }
+.pv-lat button.more { min-height: 48px; } .pv-lat button.more:hover { background: var(--box); } .pv-lat button.more span { display: flex; align-items: center; gap: 4px; font-weight: 600; color: var(--ink); }
+.pv-mv.ua .nb { font-style: normal; white-space: nowrap; } .pv-mv.ua .ty { display: inline-block; margin-left: 6px; vertical-align: -1px; }
+/* A game's row over its unlocks says its console in full, on a second line if it must */
+:is(.pv-lat > .pv-mv:not(.ua), .pv-act .mv .pv-mv) b + span { white-space: normal; }
 .pv-lat .more span { margin-left: auto; font-size: 13px; color: var(--ink-2); white-space: nowrap; } .pv-lat .more a:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
-@media (min-width: 640px) { .pv-lat .more a:nth-child(n + 7) { display: block; } }
+/* Social: a friend is one block. Their bar (it stays under the tabs while you read), then their games set in from it, held
+   together by a line in the friend's own colour from the bar to the last one */
+.pv .soc .tday { position: static; }
+.pv-post { --in: 20px; border-left: 5px solid var(--fc); } .pv-post + .pv-post { margin-top: 32px; }
+.pv-post > .h { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 43px); z-index: 20; display: grid; grid-template-columns: 64px minmax(0, 1fr) 20px; align-items: center; gap: 14px; padding-right: var(--pv-g); background: var(--box-hi); } .pv-post > .h:hover { background: var(--box-hover); }
+.pv-post > .h img { width: 64px; height: 64px; object-fit: cover; } .pv-post > .h svg { color: var(--ink-2); } .pv-post > .h:focus-visible { outline-offset: -3px; }
+.pv-post > .h b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.2; color: var(--ink); } .pv-post > .h span span { font-size: 14px; color: var(--ink-2); }
+.pv-post > .g { padding: 12px 0 0 var(--in); } .pv-post .pv-lat + .pv-lat { margin-top: 12px; }
+.pv-post .pv-lat { --i: 68px; --b: 40px; } .pv-post .pv-mv em { font-size: 26px; }
+@media (min-width: 640px) { .pv-lat .more > :is(a, img):nth-child(n + 7) { display: block; } }
 .pv-pr { grid-template-columns: 80px minmax(0, 1fr) auto; padding-right: 0; } .pv-pr .tx a { position: relative; z-index: 1; } .pv-pr .tx b a::after { content: ""; position: absolute; } .pv-pr a:hover { color: var(--accent-hi); }
 .pv-pr > button { display: grid; justify-items: center; align-content: center; gap: 5px; align-self: stretch; width: 84px; font-size: 12px; font-weight: 600; color: var(--ink-2); } .pv-pr > button:hover { background: var(--box-hi); color: var(--ink); }
 .pv-moreb.pv-who { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
-@media (min-width: 768px) { .pv-soc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); align-items: start; } .pv-soc > aside { position: sticky; top: 0 !important; max-height: 100vh; overflow-y: auto; border-left: 2px solid var(--line-2); } .pv .soc .tday { top: 0; } }
+@media (min-width: 768px) { .pv-soc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); align-items: start; } .pv-soc > aside { position: sticky; top: 0 !important; max-height: 100vh; overflow-y: auto; border-left: 2px solid var(--line-2); } .pv-post > .h { top: 0; } }
 
 /* ── Achievement: its facts; Consoles: groups, loading, the switcher and the rail ── */
 .pv-at .by { font-size: 14px; color: var(--ink-2); } .pv-at .by a { display: inline-flex; align-items: center; gap: 4px; margin-left: 12px; font-weight: 600; color: var(--accent); } .pv-at .by a:hover { color: var(--accent-hi); }
